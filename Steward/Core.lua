@@ -54,7 +54,7 @@ S.defaults = {
     guideDynamic = true,   -- smart routing: do the guide's tasks in the order that walks the least
     guideArrow = true,     -- on-screen arrow pointing to the next waypoint
     chatNotes = false,     -- 1.1.2: Steward's notes in chat (off: Nick 11-27 "I don't want steward to be making notes in chat")
-    profGuide = true,      -- 1.1.0: your professions' next steps (Wowhead's Forever guides) in the tracker
+    profGuide = false,     -- 1.1.0: your professions' next steps (Wowhead's Forever guides) in the tracker. 1.1.5: a beta, off by default (Nick 12-02)
     profBuy = true,        -- 1.1.0: buy the recipe, rank book and vendor materials for your profession step at merchants
     rxpRoute = false,      -- plan the trip to RestedXP's waypoint (its arrow's spot) when RestedXP Guides is running
     mapStepSpots = true,   -- gold dots on the world map (0.90.0) and minimap (0.90.1) for the step's other spots still to do
@@ -297,6 +297,9 @@ S:On("ADDON_LOADED", function(name)
     StewardDB.uiStyle = "blizzard"
     if StewardDB.newLook == false and StewardDB.uiStyle == nil then StewardDB.uiStyle = "blizzard" end -- 0.70.2-0.70.4
     StewardDB.newLook = nil
+    -- 1.1.5 (Nick 12-02: "I want it as an optional beta feature right now, so i want it off by default"): 1.1.0 saved
+    -- the profession guide as on for everyone who had it; turn that off once, then the switch is theirs
+    if not StewardDB.profGuideBeta then StewardDB.profGuideBeta = true StewardDB.profGuide = false end
     for k, v in pairs(S.defaults) do
         if StewardDB[k] == nil then StewardDB[k] = v end
     end

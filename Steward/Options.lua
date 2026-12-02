@@ -153,8 +153,8 @@ function S:InitOptions()
     if ssInit and ssInit.SetParentInitializer then
         ssInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
-    addCheckbox(guidePage, "profGuide", "Profession guide",
-        "For each profession you have: Wowhead's WoW Forever leveling steps in the tracker (what to make, how many, what you still need, where to learn the recipe or next rank). Click a block for the trip there; the button beside it makes the item. Mining and Herbalism: a loop through the best zone's nodes for your skill.")
+    addCheckbox(guidePage, "profGuide", "Profession guide (beta)",
+        "Beta, off to start with. For each profession you have: Wowhead's WoW Forever leveling steps in the tracker (what to make, how many, what you still need, where to learn the recipe or next rank). Click a block for the trip there; the button beside it makes the item. Mining and Herbalism: a loop through the best zone's nodes for your skill.")
     addCheckbox(guidePage, "rxpRoute", "Route to RestedXP's waypoint",
         "With the RestedXP Guides add-on running, Steward plans the way to the spot RestedXP's arrow points at (flight paths, boats, the tram, your hearthstone, running) and follows it as RestedXP moves on. Steward's own guide waits meanwhile. Steward reads only that one spot from RestedXP.")
     addCheckbox(guidePage, "guideDungeons", "Include dungeons",
