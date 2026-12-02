@@ -293,9 +293,6 @@ function Mixin_:OnBlockHeaderClick(block, mouseButton)
         S:SnoozeTraining()
     elseif mouseButton == "RightButton" and block.stewardCurrent then
         S:SkipCurrentStep()
-    elseif G.activeGoto then
-        local r = S:ResolveGoto(G.activeGoto.go)
-        if r then S.OpenMapAt(r.mapID) end
     end
 end
 
@@ -325,8 +322,7 @@ function Mixin_:OnBlockHeaderEnter(block)
     if not block.stewardCurrent then return end
     GameTooltip:SetOwner(block, "ANCHOR_LEFT")
     GameTooltip:SetText("Steward guide")
-    GameTooltip:AddLine("Left-click to open the map, right-click to skip this step.", 1, 1, 1, true)
-    if InCombatLockdown() then GameTooltip:AddLine(S.MAP_IN_FIGHT, 1, 0.5, 0.5, true) end
+    GameTooltip:AddLine("Right-click to skip this step.", 1, 1, 1, true)
     GameTooltip:Show()
 end
 

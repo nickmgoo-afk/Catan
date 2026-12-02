@@ -244,12 +244,13 @@ end
 -- action (Blizzard_MapCanvas AcquirePin -> CheckMouseButtonPassthrough -> SetPassThroughButtons, protected in
 -- combat): 20 "blocked: ADDON_ACTION_BLOCKED Button:SetPassThroughButtons()" at 11-22 15:57:16. So in a fight
 -- Steward leaves the map alone; the player's own map key still works.
-S.MAP_IN_FIGHT = "In a fight the game doesn't let add-ons open the map: use your map key."
-function S.OpenMapAt(mapID)
-    if InCombatLockdown and InCombatLockdown() then return false end
-    if not (C_Map and C_Map.OpenWorldMap) then return false end
-    return (pcall(C_Map.OpenWorldMap, mapID))
-end
+-- 1.1.3: Steward never opens the world map itself. C_Map.OpenWorldMap called by an add-on runs the map's own code as
+-- the add-on, which leaves the map's scroll position (ScrollContainer.targetScrollY) marked as Steward's; from then
+-- on every quest pin the game lays down in a fight is a blocked action blamed on Steward, map open or closed
+-- (Logs/taint.log 11-27 17:10 "Execution tainted by Steward while reading field targetScrollY"; blockedStacks
+-- 11-28 to 12-01: QuestDataProvider -> AcquirePin -> SetPassThroughButtons). The arrow and tracker clicks that
+-- opened the map are gone; your map key shows the same pin.
+function S.OpenMapAt() return false end
 
 -- when the game blocks something Steward did ("Interface action failed because of an AddOn"), write down what
 -- (2026-11-20: Nick saw it on the bags-full prompt's DELETE & LOOT)
@@ -279,8 +280,10 @@ end
 -- the game's own taint log (Logs\taint.log), level 1: what an add-on touched before a blocked action. Turned on
 -- once (1.0.3) to find the map's SetPassThroughButtons bursts; StewardDB.taintLogOn notes that Steward did it.
 S:On("PLAYER_LOGIN", function()
-    if StewardDB and not StewardDB.taintLogOn and GetCVar and SetCVar and GetCVar("taintLog") == "0" then
-        if pcall(SetCVar, "taintLog", "1") then StewardDB.taintLogOn = true end
+    -- 1.1.3: the game forgets this setting when it closes (the log stopped on 11-27), so set it at every login;
+    -- level 2 also notes what was touched (wanted for the Druid's action-bar blocks of 12-01)
+    if GetCVar and SetCVar and GetCVar("taintLog") ~= "2" then
+        if pcall(SetCVar, "taintLog", "2") and StewardDB then StewardDB.taintLogOn = true end
     end
 end)
 
