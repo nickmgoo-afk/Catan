@@ -673,6 +673,67 @@ S.menuDiag = S.menuDiag or {}
 -- 11-26 12:57 x20 on Thoraic, both in a group with a friend). Now: the tracker's "Travel to someone in your group"
 -- line opens Steward's own little menu (S:PickGroupMember), and "/steward travel <name>".
 S.menuDiag.kind = "tracker"
+-- 1.1.4 (Nick 12-02: "when I right click on someone, the 'travel to' option appears gone. that's really annoying"):
+-- back, but not as a line IN the game's menu (that was the taint). Steward's own button is stuck to the bottom edge of
+-- the open right-click menu of a group member. Steward only reads which menu is open (hooksecurefunc on the opener,
+-- Menu.GetManager():GetOpenMenu()); it adds nothing to the menu and never closes it.
+local sideBtn, sideName
+local function openMenuFrame()
+    if Menu and Menu.GetManager then
+        local okM, mgr = pcall(Menu.GetManager)
+        if okM and mgr and mgr.GetOpenMenu then
+            local okO, m = pcall(mgr.GetOpenMenu, mgr)
+            if okO and m and m.IsShown and m:IsShown() then return m end
+        end
+    end
+    local d = _G.DropDownList1
+    if d and d.IsShown and d:IsShown() then return d end
+end
+local function showSide(name)
+    local menu = openMenuFrame()
+    if not menu then return end
+    if not sideBtn then
+        sideBtn = CreateFrame("Button", "StewardTravelToButton", UIParent, "UIPanelButtonTemplate")
+        sideBtn:SetFrameStrata("FULLSCREEN_DIALOG")
+        sideBtn:SetHeight(24)
+        sideBtn:SetScript("OnClick", function(self)
+            local who = sideName
+            self:Hide()
+            if not who then return end
+            if follow and follow.name == who then S:FollowMember(nil) else S:FollowMember(who) end
+        end)
+        sideBtn:SetScript("OnUpdate", function(self)
+            local m = self.menu
+            if not (m and m.IsShown and m:IsShown()) or openMenuFrame() ~= m then self:Hide() end
+        end)
+    end
+    sideName = name
+    sideBtn.menu = menu
+    sideBtn:SetText(follow and follow.name == name and ("Stop traveling to " .. name) or ("Travel to " .. name))
+    sideBtn:SetWidth(math.max(120, (menu.GetWidth and menu:GetWidth()) or 120))
+    sideBtn:ClearAllPoints()
+    sideBtn:SetPoint("TOPLEFT", menu, "BOTTOMLEFT", 0, -2)
+    sideBtn:Show()
+    S.menuDiag.shown = (S.menuDiag.shown or 0) + 1
+end
+local function unitMenuOpened(unit, name)
+    local who = menuName(unit, name)
+    if sideBtn then sideBtn:Hide() end
+    if not who then return end
+    C_Timer.After(0, function() local ok, err = pcall(showSide, who) if not ok then S.menuDiag.error = tostring(err) end end)
+end
+S.UnitMenuOpened = unitMenuOpened
+if hooksecurefunc then
+    if type(UnitPopup_OpenMenu) == "function" then
+        hooksecurefunc("UnitPopup_OpenMenu", function(_, ctx) pcall(unitMenuOpened, ctx and ctx.unit, ctx and ctx.name) end)
+        S.menuDiag.kind = "side button (UnitPopup_OpenMenu)"
+    elseif type(UnitPopup_ShowMenu) == "function" then
+        hooksecurefunc("UnitPopup_ShowMenu", function(_, _, unit, name)
+            if (UIDROPDOWNMENU_MENU_LEVEL or 1) == 1 then pcall(unitMenuOpened, unit, name) end
+        end)
+        S.menuDiag.kind = "side button (UnitPopup_ShowMenu)"
+    end
+end
 function S:PickGroupMember(owner)
     local list = {}
     for _, m in ipairs(self:GroupMembers()) do list[#list + 1] = m end
