@@ -256,13 +256,17 @@ function guideLayout(self)
     end
     if cur then
         if not fillBlock(self, self:GetBlock(cur.index), cur, true) then return end
-        -- smart routing: where the route goes after this stop
-        local after = G.plan and S.PlanNext and S:PlanNext(1)
-        if after and after[1] then
+        -- where the guide goes after this step: as many steps as you asked for (Options > Guide,
+        -- "Steps shown ahead"), each with its zone, so you can see where you're being taken and why
+        local okA, ahead = pcall(S.StepsAhead, S, S:Get("stepsAhead"))
+        if not okA then S:LogError("steps ahead", ahead) ahead = {} end
+        if #ahead > 0 then
             local block = self:GetBlock("then")
-            block:SetHeader("Then")
+            block:SetHeader(#ahead == 1 and "Then" or "Coming up")
             block.stewardCurrent = false
-            block:AddObjective("t1", S:StepTitle(after[1]))
+            for i, a in ipairs(ahead) do
+                block:AddObjective("t" .. i, a.title .. (a.zone and ("  (" .. a.zone .. ")") or ""))
+            end
             if not self:LayoutBlock(block) then return end
         end
     else

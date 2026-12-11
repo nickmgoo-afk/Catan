@@ -52,6 +52,8 @@ S.defaults = {
     guideShow = true,      -- show the leveling guide in the quest tracker
     guideDungeons = false, -- the guide's dungeon route (Skyborne mage: their chapters 40-92 with dungeons); off = solo route
     guideDynamic = true,   -- smart routing: do the guide's tasks in the order that walks the least
+    guideLevelJump = true, -- 1.1.7: keep the guide at your level by itself: a place far below you (5+ levels) is moved forward at login and when you level (Nick 12-11: automatic, no button, no chat command)
+    stepsAhead = 1,        -- 1.1.7: how many of the next steps the tracker lists under the one you're on (0 to 10). Nick 12-11: his friend wants to see where the guide is taking him and pick how many steps
     guideArrow = true,     -- on-screen arrow pointing to the next waypoint
     chatNotes = false,     -- 1.1.2: Steward's notes in chat (off: Nick 11-27 "I don't want steward to be making notes in chat")
     profGuide = false,     -- 1.1.0: your professions' next steps (Wowhead's Forever guides) in the tracker. 1.1.5: a beta, off by default (Nick 12-02)
@@ -371,11 +373,6 @@ slashCommand = function(msg)
         S:Print("Reload button: " .. onoff(S:Get("reloadButton")))
     elseif cmd == "scan" then
         S:RunScan()
-    elseif cmd == "level" then
-        -- move the guide forward to the part for your level
-        local ok, what = false, "the guide isn't loaded"
-        if S.JumpToMyLevel then ok, what = S:JumpToMyLevel() end
-        S:Print(ok and ("guide moved to your level: " .. tostring(what)) or ("guide not moved: " .. tostring(what)))
     else
         if not (S.OpenOptions and S:OpenOptions()) then
             S:Print("type /steward status to see your settings")

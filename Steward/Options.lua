@@ -148,6 +148,12 @@ function S:InitOptions()
     if aInit and aInit.SetParentInitializer then
         aInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
+    local _, ljInit = addCheckbox(guidePage, "guideLevelJump", "Keep the guide at my level",
+        "If the part of the guide you're on is far below your level (its quests five or more levels under you), the guide moves ahead by itself to the part meant for your level. Checked when you log in and when you gain a level. It never moves you backward.")
+    under(ljInit, gInit, function() return gShow:GetValue() end)
+    local _, saInit = addSlider(guidePage, "stepsAhead", "Steps shown ahead",
+        "How many of the guide's next steps the tracker lists under the one you're on, each with its zone, so you can see where it is taking you. 0 shows only the current step.", 0, 10, 1, tostring)
+    under(saInit, gInit, function() return gShow:GetValue() end)
     local _, ssInit = addCheckbox(guidePage, "mapStepSpots", "Mark the step's other spots on the map and minimap",
         "When a step has several spots (kill here, then there), the one you're headed to has the map's pin and the others still to do get a small gold dot on the world map and the minimap.")
     if ssInit and ssInit.SetParentInitializer then

@@ -52,6 +52,8 @@ local PAGES = {
     } },
     { title = "The guide", rows = {
         { "check", "guideShow", "Show the guide", "At the top of the quest tracker. Right-click a step to skip it." },
+        { "check", "guideLevelJump", "Keep the guide at my level", "If the part you're on is far below your level, the guide moves ahead by itself.", parent = "guideShow" },
+        { "amount", nil, "Steps shown ahead", nil, parent = "guideShow", key2 = "stepsAhead", min = 0, max = 10, step = 1 },
         { "check", "guideReplacesQuests", "The guide takes the quest list's place in the tracker", "Your quest log itself is unchanged.", parent = "guideShow" },
         { "check", "guideReplace", "Hide the quest list while the guide shows", nil, parent = "guideShow" },
         { "check", "guideDungeons", "Include dungeons", "The guide's dungeon route, where it has one: dungeons and their quests. Off: the solo route." },

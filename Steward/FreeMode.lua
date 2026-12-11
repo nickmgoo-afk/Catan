@@ -133,8 +133,10 @@ function S:FreeLines()
     local f = G.free
     if not f then return nil end
     local lines = {}
+    -- at least the next five stops; more if you asked to see more steps ahead (Options > Guide)
+    local most = math.max(5, (tonumber(S.Get and S:Get("stepsAhead")) or 1) + 1)
     for i, stop in ipairs(f.stops) do
-        if i > 5 then break end
+        if i > most then break end
         lines[#lines + 1] = (i == 1 and "Next: " or "Then: ") .. stop.label
         if i == 1 and stop.kind == "do" then
             for k, text in ipairs(objectivesLeft(stop.qid)) do

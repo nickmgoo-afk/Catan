@@ -1205,16 +1205,91 @@ function S:SkipCurrentStep()
     end
 end
 
--- "/steward level": move the guide forward to the part meant for your level (never backward).
--- For someone whose saved place is far below them; a new install starts there by itself (DropIn).
+-- Keeping the guide at your level, by itself (Nick 12-11: "Jump to my level should just be, y'know,
+-- automatic, we shouldn't need a button"; and "NO CHAT COMMANDS AT ALL"). A new install starts at your
+-- level (DropIn). A place you already had is moved forward when it sits in a stretch that is mostly
+-- FIVE or more levels under you (stricter than where it lands, so someone a little ahead of the guide
+-- is left alone): checked when you log in and when you gain a level. Never backward. The switch
+-- "Keep the guide at my level" (Options > Guide, setup) turns it off.
+function S:LevelGap()
+    local cur = G.guide
+    if not cur or self:GuideMode() == "free" then return false end
+    local lvl = UnitLevel("player") or 1
+    local at = state().current or 1
+    local ok, g, i = pcall(S.GuideLevelFloor, self, lvl - 2)
+    if ok and g and g.routeIndex and cur.routeIndex then
+        return g.routeIndex > cur.routeIndex or (g == cur and (i or 1) > at)
+    end
+    return false
+end
+
 function S:JumpToMyLevel()
     local g, i = S.GuideLevelFloor(self)
     if not g then return false, "nothing in the guide is far below your level" end
     local cur = G.guide
     if cur and (g.routeIndex or 0) < (cur.routeIndex or 0) then return false, "you are already past that part" end
     if cur == g and ((state().current or 1) >= (i or 1)) then return false, "you are already at your level's part of the guide" end
+    local from = cur and (cur.name .. " @" .. tostring(state().current or 1)) or "?"
     self:LoadGuide(g, true, i)
+    if StewardCharDB then
+        local log = StewardCharDB.levelJumpLog or {}
+        StewardCharDB.levelJumpLog = log
+        log[#log + 1] = date("%m-%d %H:%M ") .. "level " .. tostring(UnitLevel("player")) .. ": " .. from .. " -> " .. g.name .. " @" .. tostring(i)
+        while #log > 20 do table.remove(log, 1) end
+    end
     return true, g.name
+end
+
+function S:AutoLevelJump()
+    if not self:Get("guideLevelJump") then return false end
+    if InCombatLockdown and InCombatLockdown() then S.levelJumpDue = true return false end -- after the fight
+    local ok, gap = pcall(self.LevelGap, self)
+    if not (ok and gap) then return false end
+    local okJ, moved = pcall(self.JumpToMyLevel, self)
+    if not okJ then self:LogError("level jump", moved) return false end
+    return moved
+end
+S:On("PLAYER_LEVEL_UP", function() C_Timer.After(3, function() S:AutoLevelJump() end) end)
+S:On("PLAYER_ENTERING_WORLD", function()
+    C_Timer.After(8, function() S:AutoLevelJump() end)
+    C_Timer.After(25, function() S:AutoLevelJump() end) -- again, in case the guide wasn't loaded yet
+end)
+S:On("PLAYER_REGEN_ENABLED", function() if S.levelJumpDue then S.levelJumpDue = nil S:AutoLevelJump() end end)
+
+-- The next n steps after the one you're on, for the tracker's "Coming up" list: the router's order
+-- when it has a plan, else the guide's own order (steps that are done, skipped, not for you, optional
+-- or only a tip are passed over). Each is { step, title, zone }.
+function S:StepsAhead(n)
+    local out = {}
+    n = tonumber(n) or 0
+    local guide, cur = G.guide, G.current
+    if n <= 0 or not guide or not cur then return out end
+    local function zoneOf(step)
+        local spot = self:StepSpot(step)
+        local r = spot and spot.go and self:ResolveGoto(spot.go)
+        local info = r and r.mapID and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(r.mapID)
+        return info and info.name or nil
+    end
+    local function add(step)
+        local title = self:StepTitle(step)
+        if not title or title == "" then return end
+        local okZ, zone = pcall(zoneOf, step)
+        out[#out + 1] = { step = step, title = title, zone = okZ and zone or nil }
+    end
+    local planned = G.plan and self.PlanNext and self:PlanNext(n) or {}
+    for _, step in ipairs(planned) do
+        if #out >= n then break end
+        add(step)
+    end
+    if #out == 0 then
+        for i = cur.index + 1, #guide.steps do
+            if #out >= n then break end
+            local step = guide.steps[i]
+            local st = state()
+            if self:GateOK(step.gate) and not (st.done and st.done[i]) and self:IsBlockingStep(step) then add(step) end
+        end
+    end
+    return out
 end
 
 -- event-completed elements (flight, hearth, trainer...) for the current and side steps
