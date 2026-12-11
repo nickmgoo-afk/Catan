@@ -173,8 +173,7 @@ S:On("EQUIP_BIND_TRADEABLE_CONFIRM", confirmBind)
 
 -- you changed a piece yourself (1.0.2, Nick 2026-11-25: "it didn't switch, so steward was considering them equal? Or
 -- not? I don't understand"): one line says what Steward makes of it, by your spec's score. Steward puts the old
--- piece back only when it's clearly better (Items.lua S:IsUpgrade: at least 1% and 0.5 points, or 10%); otherwise
--- your choice stays on.
+-- piece back whenever it scores higher at all (1.1.14, Items.lua S:IsUpgrade); only an exact tie leaves yours on.
 local worn = {}
 local function snapshot() for slot = 1, 18 do worn[slot] = GetInventoryItemLink("player", slot) end end
 local function nameOf(link) return link and (link:match("%[(.-)%]") or link) or "nothing" end
@@ -202,7 +201,7 @@ local function explainYourChange(slot, before)
     elseif S:IsUpgrade(back) then
         msg = string.format("%s scores higher than %s for %s (%s): good pick, it stays on.", nameOf(now), nameOf(before), spec, nums)
     else
-        msg = string.format("%s and %s score about the same for %s (%s): too close to swap either way, so yours stays on.",
+        msg = string.format("%s and %s score exactly the same for %s (%s), so yours stays on.",
             nameOf(now), nameOf(before), spec, nums)
     end
     S:Print(msg)

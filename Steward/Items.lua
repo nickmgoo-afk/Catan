@@ -321,8 +321,10 @@ function S:Compare(info, bag, bagSlot)
 end
 
 function S:IsUpgrade(cmp)
-    -- a clear gain, or (early on, when every item is tiny) a big step up in relative terms
-    return cmp and cmp.pct >= 1 and (cmp.delta > 0.5 or (cmp.delta > 0 and cmp.pct >= 10)) or false
+    -- 1.1.14 (Nick 12-11: "within about 1%? there will always be a better with decimals"): the higher score
+    -- wins, however small the gap. It used to take at least 1% and half a point, which left near-ties alone.
+    -- (The hair's breadth below only keeps two identical items from counting as better than each other.)
+    return cmp and (cmp.delta or 0) > 0.0001 or false
 end
 
 -- White or green gear in your bags that you won't wear: not usable by you, or no better than
