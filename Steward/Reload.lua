@@ -52,5 +52,4 @@ end
 
 S:On("PLAYER_ENTERING_WORLD", function() S:UpdateReloadButton() end)
 
-SLASH_STEWARDRL1 = "/rl"
-SlashCmdList.STEWARDRL = function() ReloadUI() end
+-- 1.1.15: the /rl command is gone (Nick 12-11: "NO CHAT COMMANDS"). The Reload button does the same.
