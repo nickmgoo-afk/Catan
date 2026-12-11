@@ -114,6 +114,30 @@ function S:QuestName(id)
 end
 S.turnedIn, S.onQuest, S.questComplete = turnedIn, onQuest, questComplete
 
+-- A quest further along a chain whose earlier quest you never did: the earlier quest isn't handed in and
+-- isn't in your log. The game won't offer it, so its steps drop out. Returns the earlier quest's id.
+local function chainBroken(id)
+    local q = S.QDB_QUESTS and S.QDB_QUESTS[id]
+    if not q or not logReady then return nil end
+    local function missing(p)
+        return type(p) == "number" and p > 0 and not turnedIn(p) and not onQuest(p) and not held()[p]
+    end
+    local all, any = q[10], q[11]
+    if type(all) == "table" then
+        for _, p in ipairs(all) do if missing(p) then return p end end
+    end
+    if type(any) == "table" and #any > 0 then
+        local first
+        for _, p in ipairs(any) do
+            if not missing(p) then return nil end
+            first = first or p
+        end
+        return first
+    end
+    return nil
+end
+S.ChainBroken = chainBroken
+
 local function ids(s)
     local t = {}
     for n in (s or ""):gmatch("%-?%d+") do t[#t + 1] = math.abs(tonumber(n)) end
@@ -359,6 +383,13 @@ function S:ElementStatus(step, el)
             if p == id then return "optional", name end
             if p > 0 and not turnedIn(p) then return "skip", name end
         end
+        -- at the step you're on: part of a chain whose earlier quest was skipped can't be picked up
+        local front = G.frontier or G.current
+        local cur = front and G.guide and G.guide.steps[step.index] == step and front.index
+        if cur and step.index <= cur then
+            local p = chainBroken(id)
+            if p then step.chain = { quest = id, needs = p } return "skip", name end
+        end
         return "active", name
     elseif cmd == "turnin" then
         local raw = tonumber(a[1]) or 0
@@ -374,7 +405,11 @@ function S:ElementStatus(step, el)
             if ab and ab[id] and not onQuest(id) then return "skip", name end
             local front = G.frontier or G.current
             local cur = front and G.guide and G.guide.steps[step.index] == step and front.index
-            if cur and step.index <= cur and questGone(id) then return "skip", name end
+            if cur and step.index <= cur and questGone(id) then
+                local p = chainBroken(id)
+                if p then step.chain = { quest = id, needs = p } end
+                return "skip", name
+            end
         end
         return "active", name
     elseif cmd == "complete" then
@@ -386,6 +421,8 @@ function S:ElementStatus(step, el)
         -- a step that would have you work on a quest you don't have (you skipped it, or came in
         -- partway through the chapter) drops out instead of sending you to kill things for nothing
         if raw > 0 and not step.tags.sticky and not step.tags.completewith and questGone(id) then
+            local p = chainBroken(id)
+            if p then step.chain = { quest = id, needs = p } end
             return "skip", name
         end
         if raw < 0 and not onQuest(id) then return "skip", name end
@@ -510,9 +547,31 @@ function S:NoteStep(step, why)
     while #log > 40 do table.remove(log, 1) end
 end
 
+-- a step skipped because its quest is part of a chain you can't pick up: said once in the Steward log,
+-- marked "(chain)", and kept (the last 60) for reports
+function S:NoteChainSkip(step)
+    local c = step.chain
+    step.chain = nil
+    if not (c and StewardCharDB) then return end
+    local st = state()
+    st.chainNoted = st.chainNoted or {}
+    if st.chainNoted[step.index] then return end
+    st.chainNoted[step.index] = true
+    local Q = self.QDB_QUESTS or {}
+    local need = Q[c.needs] and Q[c.needs][1] or self:QuestName(c.needs)
+    local title = self:StepTitle(step) or (Q[c.quest] and Q[c.quest][1]) or self:QuestName(c.quest)
+    local text = string.format("Skipped (chain): %s. It follows \"%s\", which you haven't done.", title, need)
+    local log = StewardCharDB.chainSkips or {}
+    StewardCharDB.chainSkips = log
+    log[#log + 1] = date("%m-%d %H:%M ") .. text
+    while #log > 60 do table.remove(log, 1) end
+    if self.Note then self:Note(text) end
+end
+
 -- step status: "skip", "done", "active"; plus a list of {text, done} objective lines
 function S:StepStatus(step)
     local st = state()
+    step.chain = nil
     if st.done and st.done[step.index] then return "done" end
     if not self:GateOK(step.gate) then return "skip" end
     for _, c in ipairs(step.conds) do
@@ -994,6 +1053,7 @@ local function remapProgress(st, guide)
     if same then for i = 1, #keys do if old[i] ~= keys[i] then same = false break end end end
     if same then return end
     st.skipped = nil -- the step numbers changed: what you skipped can no longer be told apart
+    st.chainNoted = nil
     local where = {}
     for i, k in ipairs(keys) do where[k] = where[k] or {} table.insert(where[k], i) end
     local map, used = {}, {}
@@ -1034,6 +1094,7 @@ function S:LoadGuide(guide, fresh, startStep, exact)
     if st.name ~= guide.name then
         st.name, st.current, st.done, st.events, st.side = guide.name, 1, {}, {}, {}
         st.skipped = nil
+        st.chainNoted = nil
         st.stepKeys = nil
         fresh = true
     end
@@ -1119,6 +1180,7 @@ function S:UpdateGuide()
             i = i + 1
         elseif status == "skip" then
             self:NoteStep(step, "skip")
+            if step.chain then self:NoteChainSkip(step) end
             i = i + 1
         elseif step.tags.sticky or step.tags.completewith or step.tags.optional or manual == "tip" then
             -- runs alongside instead of blocking: tips, optional steps, "while you're here" steps
