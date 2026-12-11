@@ -1069,6 +1069,21 @@ local function clearPin()
     return true
 end
 S.MapPinBusy = mapBusy
+-- 1.1.20: Steward no longer puts the game's map pin on the guide's spot unless you switch it on (Nick 12-11: "I hate
+-- it ... the giant map pin is blocking it I want that PIN to stop showing"). A pin Steward put there before is taken
+-- off; a pin you set yourself is never touched.
+local function dropOwnPin()
+    local own = S.stewardPin or (StewardCharDB and StewardCharDB.stewardPin)
+    if own and C_Map.HasUserWaypoint and C_Map.GetUserWaypoint and C_Map.HasUserWaypoint() then
+        local pt = C_Map.GetUserWaypoint()
+        local pos = pt and pt.position
+        if pos and pt.uiMapID == own[1] and math.abs(pos.x - own[2]) < 0.002 and math.abs(pos.y - own[3]) < 0.002 then
+            if not clearPin() then return end   -- the map is open in a fight: tried again at the next update
+        end
+    end
+    S.stewardPin, lastTarget = nil, nil
+    if StewardCharDB then StewardCharDB.stewardPin = nil end
+end
 
 function S:UpdateWaypoint()
     local corpse = self:CorpseGoto()
@@ -1123,6 +1138,7 @@ function S:UpdateWaypoint()
         sideChanged()
         if self.UpdateArrow then self:UpdateArrow() end
         if not (C_Map.SetUserWaypoint and UiMapPoint) then return end
+        if not self:Get("mapPin") then dropOwnPin() return end
         if not el or not self:Get("guideShow") then
             if lastTarget and clearPin() then lastTarget = nil end
             return
@@ -1189,6 +1205,7 @@ function S:UpdateWaypoint()
     sideChanged()
     if self.UpdateArrow then self:UpdateArrow() end
     if not (C_Map.SetUserWaypoint and UiMapPoint) then return end
+    if not self:Get("mapPin") then dropOwnPin() return end
     if not el or not self:Get("guideShow") then
         if lastTarget and clearPin() then lastTarget = nil end
         return

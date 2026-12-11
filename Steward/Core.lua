@@ -54,6 +54,7 @@ S.defaults = {
     guideDynamic = true,   -- smart routing: do the guide's tasks in the order that walks the least
     guideLevelJump = true, -- 1.1.7: keep the guide at your level by itself: a place far below you (5+ levels) is moved forward at login and when you level (Nick 12-11: automatic, no button, no chat command)
     logTab = true,         -- 1.1.8: a "Steward" tab in the chat window where everything Steward does for you is written (Log.lua)
+    mapPin = false,         -- 1.1.20: the game's map pin on the guide's spot (it covers what is there; off unless you want it)
     shareRoute = true,      -- 1.1.19: tell your party where your guide is taking you (the spot and one line of what for; Mate.lua)
     mateLine = true,        -- 1.1.19: show where a party member's Steward is taking them: a blue line and a tracker line
     mateFrom = "me",        -- 1.1.19: the blue line starts at you ("me") or at them ("him"); a click on the tracker line switches it

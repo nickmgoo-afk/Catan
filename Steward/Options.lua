@@ -122,6 +122,8 @@ function S:InitOptions()
 
     addCheckbox(main, "reloadButton", "Show a Reload button",
         "A small Reload button at the top of the screen, handy while Steward is being tuned. Drag it to move it.")
+    addCheckbox(main, "mapPin", "Put the game's map pin on the guide's spot",
+        "Off: only Steward's arrow and line show where to go, and nothing covers the quest marker there. On: the game's own map pin sits on the spot too. A pin you put on the map yourself always works.")
     addCheckbox(main, "mateLine", "Show where my party is going",
         "When someone in your party also runs Steward, the tracker says where their guide is taking them and what for, and a blue line goes there. Click that tracker line to switch the blue line between starting at you and starting at them.")
     addCheckbox(main, "shareRoute", "Tell my party where my guide is taking me",
