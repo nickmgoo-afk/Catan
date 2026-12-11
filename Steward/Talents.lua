@@ -401,6 +401,7 @@ local function log(text)
     StewardCharDB = StewardCharDB or {}
     StewardCharDB.talentLog = StewardCharDB.talentLog or {}
     table.insert(StewardCharDB.talentLog, date("%m-%d %H:%M ") .. text)
+    if S.Note then S:Note("Talents: " .. tostring(text)) end
     while #StewardCharDB.talentLog > 20 do table.remove(StewardCharDB.talentLog, 1) end
 end
 

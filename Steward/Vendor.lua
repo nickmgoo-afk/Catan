@@ -222,6 +222,7 @@ local function sellOutgrown()
                     local name, _, quality, _, _, _, _, _, _, _, price = GetInfo(info.itemID)
                     if not isConjured(name) and (quality or 1) <= 1 and (price or 0) > 0 and not info.isLocked
                         and minLevel(info.itemID) < better and not buffFood(bag, slot) then
+                        if S.Note then S:Note("Sold: " .. tostring(info.hyperlink or name) .. " (" .. kind .. " you've outgrown)") end
                         C_Container.UseContainerItem(bag, slot)
                     end
                 end
@@ -356,13 +357,17 @@ local function atMerchant()
         end)
         if count > 0 then
             if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then C_MerchantFrame.SellAllJunkItems() end
+            if S.Note then S:Note(string.format("Sold: %d grey item%s for %s", count, count == 1 and "" or "s", money(worth))) end
             -- sold quietly: no line on the receipt for it
         end
     end
     -- white and green gear you won't wear
     if S:Get("vendorSellGear") then
         eachBagItem(function(bag, slot, info)
-            if S.WontWear and S:WontWear(info) then C_Container.UseContainerItem(bag, slot) end
+            if S.WontWear and S:WontWear(info) then
+                if S.Note then S:Note("Sold: " .. tostring(info.hyperlink or info.itemID) .. " (gear you won't wear)") end
+                C_Container.UseContainerItem(bag, slot)
+            end
         end)
     end
     -- repairs
@@ -370,6 +375,7 @@ local function atMerchant()
         local cost, needed = GetRepairAllCost()
         if needed and cost and cost > 0 and GetMoney() >= cost then
             RepairAllItems()
+            if S.Note then S:Note("Repaired your gear for " .. money(cost)) end
             lines[#lines + 1] = "Repaired your gear  |cffff8080-" .. money(cost) .. "|r"
         end
     end
@@ -390,6 +396,7 @@ local function atMerchant()
         local have = carried(kind, item.req)
         local got, spent = buy(item, target - have, budget)
         if got > 0 then
+            if S.Note then S:Note(string.format("Bought: %d x %s for %s", got, tostring(item.name or label or kind), money(spent))) end
             budget = budget - spent
             lines[#lines + 1] = string.format("Bought %d %s  |cffff8080-%s|r", got, item.name or label, money(spent))
         end
@@ -531,6 +538,7 @@ local function learnNext()
             if cost <= GetMoney() - reserve then
                 learned[#learned + 1] = name .. (rank and rank ~= "" and (" (" .. rank .. ")") or "")
                 spent = spent + cost
+                if S.Note then S:Note("Training: learned " .. learned[#learned] .. " for " .. money(cost)) end
                 BuyTrainerService(i)
                 -- the list changes after each purchase: carry on once it has updated
                 C_Timer.After(0.25, learnNext)

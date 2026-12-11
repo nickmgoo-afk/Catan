@@ -1017,6 +1017,9 @@ function S:QueueBars(delay)
         busy = false
         if ClearCursor then ClearCursor() end
         if not ok then S:LogError("bars", n) return end
+        if S.Note and type(n) == "number" and n > 0 then
+            S:Note(string.format("Action bars: %s %d button%s", first and "arranged" or "updated", n, n == 1 and "" or "s"))
+        end
         local okG, errG = pcall(S.UpdateGroupButtons, S)
         if not okG then S:LogError("bar groups", errG) end
         -- no notice: arranging bars is a routine chore (Nick: no pop-ups or receipts for those)

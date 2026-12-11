@@ -145,6 +145,7 @@ local function onDetail(questStartItemID)
             end
             return
         end
+        if S.Note then S:Note("Quest: accepted " .. tostring(GetTitleText and GetTitleText() or "a quest")) end
         AcceptQuest()
     end
 end
@@ -200,6 +201,7 @@ local function onComplete()
     if money > 0 then return end -- costs gold: the game asks you to confirm, so do you
     local n = GetNumQuestChoices and GetNumQuestChoices() or 0
     if n > 1 then return end -- a choice of rewards: Rewards.lua picks (or you do)
+    if S.Note then S:Note("Quest: handed in " .. tostring(GetTitleText and GetTitleText() or "a quest")) end
     GetQuestReward(n == 1 and 1 or 0)
 end
 

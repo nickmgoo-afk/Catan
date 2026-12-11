@@ -1,7 +1,7 @@
 local _, S = ...
 
 -- A temporary Reload button while Steward is being tuned in game. Drag it to move it;
--- /steward reloadbutton turns it off (or back on). /rl reloads too.
+-- Its switch is in Options > Steward and the setup.
 local btn
 
 local function place()

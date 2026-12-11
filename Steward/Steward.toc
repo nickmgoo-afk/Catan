@@ -2,11 +2,12 @@
 ## Title: Steward
 ## Notes: Your leveling companion: equips upgrades, picks quest rewards, and more to come.
 ## Author: nickmgoo
-## Version: 1.1.7
+## Version: 1.1.8
 ## SavedVariables: StewardDB
 ## SavedVariablesPerCharacter: StewardCharDB
 
 Core.lua
+Log.lua
 Reload.lua
 Caps.lua
 Specs.lua

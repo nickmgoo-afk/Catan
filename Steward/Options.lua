@@ -85,8 +85,10 @@ function S:InitOptions()
         end)
     end
 
+    addCheckbox(main, "logTab", "Steward log tab in the chat window",
+        "A tab named Steward beside your chat tabs. Everything Steward does for you is written there with the time: gear it puts on, what it sells and buys, repairs, talents, training, quests it takes and hands in, flights, loot rolls, your action bars, and when it moves the guide. If you close the tab, turn this off and on again to bring it back.")
     addCheckbox(main, "chatNotes", "Notes in chat",
-        "Off to start with. On: Steward writes a line in chat when it does something for you (a delete to make room, what it bought, why your gear stayed or went back). Off, those go only in its saved logs; the answers to your own /steward commands always show.")
+        "Off to start with. On: Steward writes a line in chat when it does something for you (a delete to make room, what it bought, why your gear stayed or went back). Off, they stay out of your chat; the Steward log tab still has them.")
     local rotSet, rotInit = addCheckbox(main, "rotationHelper", "Rotation helper: show what to press next in combat",
         "A small strip of icons above your bars, and the button on your bars lights up. It never presses anything for you.")
     local function rotOn() return rotSet:GetValue() end

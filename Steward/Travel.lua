@@ -390,6 +390,7 @@ S:On("TAXIMAP_OPENED", function()
         local node = ok and S.MatchTaxiNode(nodes, want)
         if not (node and node.slotIndex) then return end
         if IsMounted and IsMounted() and Dismount then Dismount() end
+        if S.Note then S:Note("Flight: took the guide's flight to " .. tostring(node.name or want)) end
         TakeTaxiNode(node.slotIndex)
     end)
 end)

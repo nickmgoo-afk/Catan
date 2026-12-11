@@ -43,6 +43,7 @@ local function onQuestComplete()
             when = date("%Y-%m-%d %H:%M"), level = UnitLevel("player"), spec = S:SpecLabel(),
             quest = GetTitleText and GetTitleText(), item = GetQuestItemLink("choice", choice), why = why,
         })
+        if S.Note then S:Note("Quest reward: took " .. tostring(GetQuestItemLink("choice", choice)) .. (why and (" (" .. tostring(why) .. ")") or "")) end
         GetQuestReward(choice)
     end
 end

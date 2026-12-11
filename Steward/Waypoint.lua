@@ -671,7 +671,7 @@ S.menuDiag = S.menuDiag or {}
 -- menu's code tainted, and its Discord buttons' C_Discord.IsUserOAuthed (a restricted call) then came out as
 -- "ADDON_ACTION_FORBIDDEN ... Steward" with the game's "blocked" pop-up (Nick's logs: 11-25 20:41:26 x8 on Sterik,
 -- 11-26 12:57 x20 on Thoraic, both in a group with a friend). Now: the tracker's "Travel to someone in your group"
--- line opens Steward's own little menu (S:PickGroupMember), and "/steward travel <name>".
+-- line opens Steward's own little menu (S:PickGroupMember).
 S.menuDiag.kind = "tracker"
 -- 1.1.4 (Nick 12-02: "when I right click on someone, the 'travel to' option appears gone. that's really annoying"):
 -- back, but not as a line IN the game's menu (that was the taint). Steward's own button is stuck to the bottom edge of

@@ -1237,6 +1237,7 @@ function S:JumpToMyLevel()
         log[#log + 1] = date("%m-%d %H:%M ") .. "level " .. tostring(UnitLevel("player")) .. ": " .. from .. " -> " .. g.name .. " @" .. tostring(i)
         while #log > 20 do table.remove(log, 1) end
     end
+    if S.Note then S:Note(string.format("Guide: moved ahead to the part for level %d (%s). The part you were on was far below your level.", UnitLevel("player") or 0, tostring(g.name))) end
     return true, g.name
 end
 

@@ -53,6 +53,7 @@ S.defaults = {
     guideDungeons = false, -- the guide's dungeon route (Skyborne mage: their chapters 40-92 with dungeons); off = solo route
     guideDynamic = true,   -- smart routing: do the guide's tasks in the order that walks the least
     guideLevelJump = true, -- 1.1.7: keep the guide at your level by itself: a place far below you (5+ levels) is moved forward at login and when you level (Nick 12-11: automatic, no button, no chat command)
+    logTab = true,         -- 1.1.8: a "Steward" tab in the chat window where everything Steward does for you is written (Log.lua)
     stepsAhead = 1,        -- 1.1.7: how many of the next steps the tracker lists under the one you're on (0 to 10). Nick 12-11: his friend wants to see where the guide is taking him and pick how many steps
     guideArrow = true,     -- on-screen arrow pointing to the next waypoint
     chatNotes = false,     -- 1.1.2: Steward's notes in chat (off: Nick 11-27 "I don't want steward to be making notes in chat")
@@ -135,10 +136,11 @@ function S:LogError(where, err)
     end
 end
 
--- 1.1.2 (Nick 2026-11-27: "I don't want steward to be making notes in chat"): Steward's notes stay out of chat
--- (they still go in its saved logs); the answers to your own /steward commands still show. Switch: chatNotes.
+-- 1.1.2 (Nick 2026-11-27: "I don't want steward to be making notes in chat"): Steward's notes stay out of
+-- your chat unless the chatNotes switch is on. 1.1.8: every note also goes to Steward's own log tab (Log.lua).
 function S:Print(msg)
-    if not (S.inSlash or S:Get("chatNotes")) then return end
+    if S.Note then S:Note(msg) end
+    if not S:Get("chatNotes") then return end
     print("|cffffd100Steward:|r " .. tostring(msg))
 end
 
@@ -230,6 +232,7 @@ function S:SettingsChanged()
     if self.ScheduleGear then self:ScheduleGear(0.2) end
     if self.ApplyArrowStyle then self:ApplyArrowStyle() end
     if self.UpdateReloadButton then self:UpdateReloadButton() end
+    if self.LogTabChanged then self:LogTabChanged() end
     if self.QueueBars and self:Get("barsAuto") then self:QueueBars(0.5) end
     if self.G then
         if self:Get("guideShow") and not self.G.guide and self.PickGuide then
@@ -316,66 +319,5 @@ S:On("ADDON_LOADED", function(name)
     if S.InitTooltip then pcall(S.InitTooltip, S) end
 end)
 
-local function onoff(v) return v and "|cff20ff20on|r" or "|cffff2020off|r" end
-
-local TOGGLES = {
-    auto = { "gearAuto", "Auto-equip upgrades" },
-    boe = { "gearBoE", "Include bind-on-equip items" },
-    test = { "gearTest", "Test mode" },
-    rewards = { "rewardsAuto", "Auto-pick quest rewards" },
-    sell = { "rewardsSell", "Vendor-price fallback for rewards" },
-}
-
-SLASH_STEWARD1 = "/steward"
-local slashCommand
-SlashCmdList.STEWARD = function(msg)
-    S.inSlash = true
-    local ok, err = pcall(slashCommand, msg)
-    S.inSlash = nil
-    if not ok then S:LogError("slash", err) end
-end
-slashCommand = function(msg)
-    local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
-    if TOGGLES[cmd] then
-        local key, label = TOGGLES[cmd][1], TOGGLES[cmd][2]
-        S:Set(key, not S:Get(key))
-        S:Print(label .. ": " .. onoff(S:Get(key)))
-    elseif cmd == "spec" then
-        if rest == "" or rest == "auto" then
-            S:Set("gearSpec", "auto")
-        else
-            local found
-            for _, name in ipairs(S:ClassSpecs()) do
-                if name:lower() == rest then found = name end
-            end
-            if not found then S:Print("unknown spec: " .. rest) return end
-            S:Set("gearSpec", found)
-        end
-        S:Print("stat priority: " .. S:SpecLabel())
-    elseif cmd == "travel" then
-        -- "/steward travel Name": travel to that group member; "/steward travel" alone stops
-        local who = (msg or ""):match("^%s*%S+%s+(%S+)")
-        if not who then S:FollowMember(nil) return end
-        for _, m in ipairs(S.GroupMembers and S:GroupMembers() or {}) do
-            if m.name:lower() == who:lower() then S:FollowMember(m.name) return end
-        end
-        S:Print(who .. " isn't in your group.")
-    elseif cmd == "status" then
-        S:Print("v" .. S.version .. " | spec: " .. S:SpecLabel())
-        for _, k in ipairs({ "auto", "boe", "test", "rewards", "sell" }) do
-            print("  " .. TOGGLES[k][2] .. ": " .. onoff(S:Get(TOGGLES[k][1])))
-        end
-    elseif cmd == "why" then
-        S:ExplainGear()
-    elseif cmd == "reloadbutton" then
-        S:Set("reloadButton", not S:Get("reloadButton"))
-        if S.UpdateReloadButton then S:UpdateReloadButton() end
-        S:Print("Reload button: " .. onoff(S:Get("reloadButton")))
-    elseif cmd == "scan" then
-        S:RunScan()
-    else
-        if not (S.OpenOptions and S:OpenOptions()) then
-            S:Print("type /steward status to see your settings")
-        end
-    end
-end
+-- 1.1.8 (Nick 12-11: "WE SHOULD NEVER HAVE TYPING COMMANDS"): Steward has no chat commands. The old
+-- /steward commands are gone; everything is in Options > Steward and the first-time setup.

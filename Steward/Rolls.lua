@@ -70,6 +70,7 @@ local function decide(rollID, tries)
     if not choice then return end
     ours[rollID] = choice
     local ok, err = pcall(RollOnLoot, rollID, choice)
+    if S.Note then S:Note("Loot roll: " .. (choice == NEED and "Need" or "Greed") .. " on " .. tostring(link or name) .. " (" .. tostring(why) .. ")") end
     log(date("%m-%d %H:%M ") .. (choice == NEED and "Need " or "Greed ") .. tostring(link or name) .. ": " .. why ..
         (ok and "" or " (the game refused: " .. tostring(err) .. ")"))
 end

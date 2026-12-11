@@ -60,7 +60,7 @@ end
 local failed, lastTry = {}, nil
 local function failKey(e) return e.info.link .. "@" .. e.bag .. ":" .. e.slot end
 
--- the single best move right now, plus a list of everything considered (for /steward why)
+-- the single best move right now, plus a list of everything considered (S:ExplainGear)
 function S:PlanGear()
     local best, all = nil, {}
     local missing = self:ForEachBagItem(function(bag, slot, info)
@@ -138,6 +138,11 @@ function S:RunGear()
             item = best.info.link, slot = best.cmp.slot, replaced = GetInventoryItemLink("player", best.cmp.slot),
             old = best.cmp.old, new = best.cmp.new, pct = best.cmp.pct, boe = best.boe,
         })
+        if S.Note then
+            S:Note(string.format("Gear: put on %s%s (%s for %s)", tostring(best.info.link),
+                GetInventoryItemLink("player", best.cmp.slot) and (" in place of " .. GetInventoryItemLink("player", best.cmp.slot)) or "",
+                best.cmp.pct and string.format("+%.0f%%", best.cmp.pct) or "better", tostring(self:SpecLabel())))
+        end
         ClearCursor()
         PickupItem(best.bag, best.slot)
         EquipCursorItem(best.cmp.slot)
