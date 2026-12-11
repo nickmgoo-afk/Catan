@@ -184,6 +184,7 @@ function guideLayout(self)
     local cur = guideOn and G.current or nil
     S.trackerShownIndex = cur and cur.index or 0
     if not partyBlock(self) then return end
+    if not mateBlock(self) then return end
     if not (guideOn or pinTrip) then return end
     if G.travelPending and not (G.travel and #G.travel > 0) then
         -- the trip is being worked out (the walks are being measured): no guessed legs meanwhile
@@ -299,11 +300,30 @@ function guideLayout(self)
     end
 end
 
+-- where a party member's Steward is taking them (Mate.lua, 1.1.19): who, what for, where; a click switches the
+-- blue line between "from you" and "from them"
+local function mateBlock(self)
+    if not S.MateSummary then return true end
+    local ok, m = pcall(S.MateSummary, S)
+    if not ok then S:LogError("party route", m) return true end
+    if not m then return true end
+    local block = self:GetBlock("mate")
+    block.stewardCurrent = false
+    block:SetHeader(m.name .. " is going to: " .. (m.title or "a spot on the map"))
+    local where = m.zone or nil
+    if m.dist then where = (where and (where .. ", ") or "") .. m.dist .. " yards from you" end
+    if where then block:AddObjective("m1", where, nil, nil, OBJECTIVE_DASH_STYLE_HIDE) end
+    block:AddObjective("m2", m.from == "him" and ("Blue line: from " .. m.name .. " to there (click: from you)")
+        or ("Blue line: from you to there (click: from " .. m.name .. ")"), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
+    return self:LayoutBlock(block) and true or false
+end
+
 function Mixin_:OnBlockHeaderClick(block, mouseButton)
     if block.stewardProf and S.ProfessionClick then S:ProfessionClick(block.stewardProf, mouseButton) return end
     if block.id == "back" then S:GoBack() return end
     if type(block.id) == "string" and aheadTarget[block.id] then S:GoToStep(aheadTarget[block.id]) return end
     if block.id == "party" then S:FollowMember(nil) return end
+    if block.id == "mate" then S:MateToggle() return end
     if block.id == "grouppick" then S:PickGroupMember(block) return end
     if mouseButton == "RightButton" and block.id == "travel" and G.travel and G.travel.training then
         S:SnoozeTraining()
@@ -314,6 +334,13 @@ end
 
 function Mixin_:OnBlockHeaderEnter(block)
     if block.stewardProf and S.ProfessionTooltip then S:ProfessionTooltip(block, block.stewardProf) return end
+    if block.id == "mate" then
+        GameTooltip:SetOwner(block, "ANCHOR_LEFT")
+        GameTooltip:SetText("Steward: your party")
+        GameTooltip:AddLine("Where this party member's Steward is taking them. Click to switch the blue line between starting at you and starting at them.", 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
     if block.id == "back" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward guide")

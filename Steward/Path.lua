@@ -2401,7 +2401,9 @@ local function newLayer(name)
 end
 local main = newLayer("main")
 local party = newLayer("party")
-local LAYERS = { main, party }
+-- 1.1.19: a third line, to where a party member's Steward is taking them (Mate.lua), from you or from them
+local mate = newLayer("mate")
+local LAYERS = { main, party, mate }
 
 -- a pin you put on the world map yourself (the game's own map pin; Nick 2026-11-16 started it as a dev tool): since
 -- 0.83.0 Waypoint.lua takes it up as a trip ("Go to anywhere") and the line follows the arrow; until it has, the line
@@ -2488,6 +2490,16 @@ local function partyTarget()
     return x, y, inst
 end
 
+-- where a party member's guide is taking them: the goal, and the start of the line when that isn't you
+local function mateTarget()
+    if not S:Get("pathShow") or not S.MateRoute then return nil end
+    if UnitOnTaxi("player") or S.InInstance() then return nil end
+    local gx, gy, inst, sx, sy, sinst = S:MateRoute()
+    if not gx or S.Secret(gx, gy, inst) then return nil end
+    if sx and S.Secret(sx, sy, sinst) then return nil end
+    return gx, gy, inst, sx, sy, sinst
+end
+
 local function setPath(L, j)
     if j.none or not j.X then L.path = nil return end
     local cum = { 0 }
@@ -2497,7 +2509,7 @@ local function setPath(L, j)
     L.progress = 0
     local d = diag()
     if L ~= main then
-        d.party = { len = floor(j.len), pts = j.n, mode = j.mode, ms = j.ms and floor(j.ms * 10) / 10, jobs = ((d.party or {}).jobs or 0) + 1 }
+        d[L.name] = { len = floor(j.len), pts = j.n, mode = j.mode, ms = j.ms and floor(j.ms * 10) / 10, jobs = ((d[L.name] or {}).jobs or 0) + 1 }
         return
     end
     d.jobs = (d.jobs or 0) + 1
@@ -2524,10 +2536,11 @@ local function setPath(L, j)
     d.version = S.version
 end
 
-local function startJob(L, px, py, gx, gy, inst)
+local function startJob(L, px, py, gx, gy, inst, away)
+    -- away: the line starts at someone else (their floor isn't followed)
     L.job = { sx = px, sy = py, gx = gx, gy = gy, inst = inst, swap = S:WorldOrder() == "unitswap", ms = 0, route = P.Route(),
-        floorS = P.FloorOf("player"), groundS = P.OnGround("player"),
-        floorG = L ~= main and P.FloorOf("party") or nil, groundG = L ~= main and P.OnGround("party") or nil,
+        floorS = not away and P.FloorOf("player") or nil, groundS = not away and P.OnGround("player") or nil,
+        floorG = L == party and P.FloorOf("party") or nil, groundG = L == party and P.OnGround("party") or nil,
         indoorsG = nil }
     if L == main then
         L.job.indoorsG, L.job.bottomG = goalIndoors, goalBottom     -- true, false (open sky) or nil; lowest floor
@@ -2598,6 +2611,10 @@ local COLOR = { 1, 0.82, 0 } -- the guide's line
 local FAINT = { 0.78, 0.74, 0.62 } -- a piece that is a guess
 -- the colour a layer is drawn in: the guide's gold, or the group member's own colour from the game (S:FollowColor)
 local function layerRGB(L)
+    if L == mate then
+        if S.MateColor then return S:MateColor() end
+        return 0.45, 0.85, 1.0
+    end
     if L ~= main then
         local c = S.FollowColor and S:FollowColor()
         if c then return c[1], c[2], c[3] end
@@ -2636,7 +2653,7 @@ local function drawMapLayer(L, wm, mapID, z)
     end
     local r, g, b = layerRGB(L)
     -- the guide's line on top where the two cross
-    local sub = L == main and -5 or -7
+    local sub = L == main and -5 or (L == party and -7 or -9)
     local det = z.ax * z.by - z.bx * z.ay
     local used = 0
     local pu, pv
@@ -3082,12 +3099,17 @@ local function busy(L)
     return false
 end
 
+local mateBroken = false
 local function updateLayer(L)
-    local walking = L ~= main -- its target walks: a group member
-    local gx, gy, inst
-    if walking then gx, gy, inst = partyTarget() else gx, gy, inst = guideTarget() end
+    local walking = L == party -- its target walks: a group member
+    local gx, gy, inst, sx, sy, sinst
+    if walking then gx, gy, inst = partyTarget()
+    elseif L == mate then gx, gy, inst, sx, sy, sinst = mateTarget()
+    else gx, gy, inst = guideTarget() end
+    local away = sx ~= nil -- the line starts at a party member, not at you
     local px, py, pinst
-    if gx then px, py, pinst = S:PlayerWorld() end
+    if away then px, py, pinst = sx, sy, sinst
+    elseif gx then px, py, pinst = S:PlayerWorld() end
     if not (gx and px) or pinst ~= inst then
         L.path, L.job, L.jobCo, L.wants = nil, nil, nil, nil
         hideLayer(L)
@@ -3096,7 +3118,7 @@ local function updateLayer(L)
     local dist = sqrt((gx - px) ^ 2 + (gy - py) ^ 2)
     -- near enough for the arrow alone. Not so in a cave: 40 yd away on the map can be a floor up and a long way
     -- round, so there the line stays until the way left along it is short
-    local caved = (floorOf.player and floorOf.player.node) or (walking and floorOf.party and floorOf.party.node)
+    local caved = (not away and floorOf.player and floorOf.player.node) or (walking and floorOf.party and floorOf.party.node)
     local near = dist < P.MIN_DIST
     if near and caved then
         local p = L.path
@@ -3132,7 +3154,7 @@ local function updateLayer(L)
         -- in a cave: the line there runs on a floor over or under the one you're on -> off it (the map is flat, the
         -- cave isn't)
         local Z, at = path.Z, floorOf.player
-        if Z and k and at and at.node then
+        if Z and k and at and at.node and not away then
             local za, zb = Z[k], Z[k + 1]
             local z = za and zb and (za + (zb - za) * t) or za or zb
             local nt = z and netByKey[at.key]
@@ -3147,7 +3169,7 @@ local function updateLayer(L)
         if c and c[4] == path and abs(c[1] - px) < 1 and abs(c[2] - py) < 1 then
             blocked = c[3]
         else
-            local ok, res = pcall(P3.Clear, inst, px, py, qx, qy, IsIndoors and IsIndoors() or nil)
+            local ok, res = pcall(P3.Clear, inst, px, py, qx, qy, not away and IsIndoors and IsIndoors() or nil)
             blocked = ok and res == false
             L.clearAt = { px, py, blocked, path }
         end
@@ -3156,7 +3178,7 @@ local function updateLayer(L)
     local wait = (path and not other) and (moving and 1 or 2) or 0.3
     L.wants = want or nil
     if want and GetTime() - L.jobAt >= wait and not busy(L) and not (L ~= main and main.wants) then
-        startJob(L, px, py, gx, gy, inst)
+        startJob(L, px, py, gx, gy, inst, away)
         L.wants = nil
     end
     buildShown(L, px, py, walking and gx, walking and gy)
@@ -3166,7 +3188,21 @@ end
 
 local function update()
     hookMap()
-    for _, L in ipairs(LAYERS) do updateLayer(L) end
+    for _, L in ipairs(LAYERS) do
+        if L ~= mate then
+            updateLayer(L)
+        elseif not mateBroken then
+            -- the party member's line is new (1.1.19): a fault in it takes only that line away, and is noted
+            local ok, err = pcall(updateLayer, L)
+            if not ok then
+                mateBroken = true
+                L.path, L.job, L.jobCo, L.wants = nil, nil, nil, nil
+                pcall(hideLayer, L)
+                diag().mateErr = string.format("%s %s: %s", tostring(S.version), date and date("%m-%d %H:%M") or "", tostring(err))
+                if S.LogError then S:LogError("party route line", err) end
+            end
+        end
+    end
 end
 
 local function runJob()
@@ -3176,7 +3212,14 @@ local function runJob()
             units, sliceStart = 0, t0
             local ok, err = coroutine.resume(L.jobCo, L.job)
             if clock then L.job.ms = L.job.ms + (clock() - t0) end
-            if not ok then error(err, 0) end
+            if not ok then
+                if L ~= mate then error(err, 0) end
+                mateBroken = true
+                L.path, L.job, L.jobCo, L.wants = nil, nil, nil, nil
+                pcall(hideLayer, L)
+                diag().mateErr = string.format("%s %s: search: %s", tostring(S.version), date and date("%m-%d %H:%M") or "", tostring(err))
+                return
+            end
             if coroutine.status(L.jobCo) == "dead" then
                 local j = L.job
                 L.job, L.jobCo = nil, nil
@@ -3254,6 +3297,7 @@ function P.Dots() return main.dots end
 -- the second line, to the group member you travel to
 function P.PartyState() return party.path, party.shown, party.shownN, party.job, party.shownU end
 function P.PartyDots() return party.dots end
+function P.MateState() return mate.path, mate.shown, mate.shownN, mate.job, mate.shownU end
 function P.PartyLines() return party.lines end
 function P.Lines() return main.lines end
 
@@ -3273,7 +3317,7 @@ driver:SetScript("OnUpdate", function(_, e)
     if broken then return end
     if IsFalling and IsFalling() then fallT = fallT + (e or 0)
     elseif fallT > 0 then fell, fallT = fallT, 0 end
-    if main.jobCo or party.jobCo then guard("search", runJob) end
+    if main.jobCo or party.jobCo or mate.jobCo then guard("search", runJob) end
     sinceMini = sinceMini + (e or 0)
     if sinceMini >= 0.05 then
         sinceMini = 0
@@ -3317,7 +3361,7 @@ C_Timer.NewTicker(0.25, function()
     guard("update", update)
     if n % 4 == 1 then P.RefreshSwitches() end
     -- nothing to draw for a minute: let go of the terrain rows that were read
-    if main.path or main.job or party.path or party.job then idle = 0 else
+    if main.path or main.job or party.path or party.job or mate.path or mate.job then idle = 0 else
         idle = idle + 1
         if idle == 240 then P.DropTerrainCache() end
     end
