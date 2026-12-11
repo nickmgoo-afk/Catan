@@ -272,6 +272,60 @@ local function rowCycle(p, row, y, get, set)
 end
 
 local HEIGHT = { check = ROW, amount = ROW, choice = 44, cycle = 32 }
+
+-- How tall a row is. A description too long for one line wraps, and the rows under it move down for it
+-- (1.1.12: they used to be drawn over it).
+local function rowHeight(row)
+    local kind = row[1]
+    if kind == "check" or kind == "amount" then
+        if not row[4] then return 30 end
+        local x = row.parent and 46 or 22
+        local perLine = math.max(20, math.floor((W - 110 - x) / 5.4))   -- the small grey font: about 5.4 px a letter
+        local lines = math.max(1, math.ceil(#row[4] / perLine))
+        return ROW + (lines - 1) * 12
+    end
+    return HEIGHT[kind] or ROW
+end
+
+-- A page never holds more than fits in the window (1.1.12; Nick 12-11: "first time set up pushed
+-- sooooo much text out of the box to the bottom of the screen. looked horrible and unpolished").
+-- The window is H tall; a page's rows start 38 below its heading and the buttons take the bottom, so
+-- this much is left for rows:
+local FIT = H - 28 - 44 - 38 - 14
+-- Cut a page's rows into as many pages as it takes. A setting and the ones that hang off it (rows
+-- with a parent) stay together when they can.
+local function splitRows(rows)
+    -- the groups first: a setting with the ones that hang off it
+    local groups, total = {}, 0
+    local i = 1
+    while i <= #rows do
+        local group, gh = {}, 0
+        repeat
+            local r = rows[i]
+            if not r.needs or S[r.needs] then group[#group + 1] = r gh = gh + rowHeight(r) end
+            i = i + 1
+        until i > #rows or not rows[i].parent
+        if #group > 0 then groups[#groups + 1] = { rows = group, h = gh } total = total + gh end
+    end
+    -- as few pages as it takes, filled about evenly (never one page full and the next with a single row)
+    local want = math.max(1, math.ceil(total / FIT))
+    local target = total / want
+    local out, cur, h = {}, {}, 0
+    local function push() if #cur > 0 then out[#out + 1] = cur cur, h = {}, 0 end end
+    for _, g in ipairs(groups) do
+        if h > 0 and (h + g.h > FIT or (#out < want - 1 and h + g.h / 2 > target)) then push() end
+        for _, r in ipairs(g.rows) do
+            local rh = rowHeight(r)
+            if h > 0 and h + rh > FIT then push() end -- one group taller than a page: cut inside it
+            cur[#cur + 1] = r
+            h = h + rh
+        end
+    end
+    push()
+    return out
+end
+S.SetupSplit = { splitRows = splitRows, rowHeight = rowHeight, fit = function() return FIT end }
+
 local function buildRows(p, rows, y0)
     p.controls = {}
     local y = y0
@@ -284,7 +338,7 @@ local function buildRows(p, rows, y0)
             elseif kind == "choice" then c = rowChoice(p, row, y)
             elseif kind == "cycle" then c = rowCycle(p, row, y) end
             p.controls[#p.controls + 1] = c
-            y = y - (((kind == "check" or kind == "amount") and not row[4]) and 30 or HEIGHT[kind])
+            y = y - rowHeight(row)
         end
     end
 end
@@ -394,8 +448,11 @@ local function build()
 
     -- every setting, page by page
     for _, def in ipairs(PAGES) do
-        local p = newPage(def.title)
-        buildRows(p, def.rows, -38)
+        local parts = splitRows(def.rows)
+        for k, rows in ipairs(parts) do
+            local p = newPage(def.title .. (#parts > 1 and ("  (" .. k .. " of " .. #parts .. ")") or ""))
+            buildRows(p, rows, -38)
+        end
     end
 
     win.next = button(win, "Next", 120)
