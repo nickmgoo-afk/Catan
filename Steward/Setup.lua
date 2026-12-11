@@ -230,12 +230,26 @@ local function cycleList(row)
     end
     return row.list
 end
+local ARROW_ROW = 62 -- the arrow's look: a taller row, with the arrow itself drawn in it (1.1.13)
 local function rowCycle(p, row, y, get, set)
     local x = row.parent and 52 or 28
-    local label = text(p, "GameFontHighlight", row[3], x, y - 5)
+    local arrows = row.list == "arrows"
+    local drop = arrows and math.floor((ARROW_ROW - 32) / 2) or 0     -- the picker sits in the middle of a tall row
+    local label = text(p, "GameFontHighlight", row[3], x, y - 5 - drop)
     local f = CreateFrame("Frame", nil, p)
     f:SetSize(300, 24)
-    f:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y - 1)
+    f:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y - 1 - drop)
+    -- Nick 12-11: "The arrow picker in the first time set up didn't show arrow visuals either, I didn't like
+    -- that". The arrow you're on is drawn beside the picker, the way it will look on screen (Arrow.lua's own
+    -- drawing, so the round icon arrows and the turned ones come out right).
+    local preview, previewTex
+    if arrows and S.SetArrowArt then
+        preview = CreateFrame("Frame", nil, p)
+        preview:SetSize(56, 56)
+        preview:SetPoint("RIGHT", f, "LEFT", -14, 0)
+        previewTex = preview:CreateTexture(nil, "ARTWORK")
+        previewTex:SetPoint("CENTER")
+    end
     local prev = button(f, "<", 26, 22)
     prev:SetPoint("LEFT")
     local nextB = button(f, ">", 26, 22)
@@ -264,6 +278,13 @@ local function rowCycle(p, row, y, get, set)
         val:SetText(list[i] and list[i][2] or "")
         val:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
         label:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
+        if previewTex then
+            local st = S.ArrowStyle and S:ArrowStyle(get())
+            local ok = st and pcall(S.SetArrowArt, S, previewTex, preview, st, 1)
+            previewTex:SetShown(ok and true or false)
+            if previewTex.SetDesaturated then previewTex:SetDesaturated(not on) end
+            previewTex:SetAlpha(on and 1 or 0.4)
+        end
         prev:SetEnabled(on and #list > 1)
         nextB:SetEnabled(on and #list > 1)
     end
@@ -284,6 +305,7 @@ local function rowHeight(row)
         local lines = math.max(1, math.ceil(#row[4] / perLine))
         return ROW + (lines - 1) * 12
     end
+    if kind == "cycle" and row.list == "arrows" then return ARROW_ROW end
     return HEIGHT[kind] or ROW
 end
 
