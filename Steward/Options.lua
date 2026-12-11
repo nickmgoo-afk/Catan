@@ -331,8 +331,6 @@ function S:InitOptions()
     end
     addCheckbox(quests, "questTurnin", "Turn in finished quests automatically",
         "Hands in any finished quest from your quest log when you talk to the quest giver.")
-    addCheckbox(quests, "markQuestMobs", "Mark quest creatures",
-        "A skull over a creature you still need for a quest when you point at it or target it.")
     local rAuto, rInit = addCheckbox(quests, "rewardsAuto", "Pick the best reward",
         "When a quest offers a choice, takes the biggest upgrade for your stat priority (main Steward page).")
     local _, sellInit = addCheckbox(quests, "rewardsSell", "If nothing is an upgrade, take the highest vendor price",

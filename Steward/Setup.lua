@@ -26,7 +26,6 @@ local PAGES = {
         { "check", "questTurnin", "Hand in finished quests", "Any finished quest in your log, when you talk to its quest giver." },
         { "check", "rewardsAuto", "Choose quest rewards", "The biggest upgrade for your spec." },
         { "check", "rewardsSell", "If none is an upgrade, take the one that sells for most", nil, parent = "rewardsAuto" },
-        { "check", "markQuestMobs", "Mark quest creatures", "A skull over a creature you still need, when you point at it." },
         { "check", "objectiveHints", "Objective hints", "Which creature drops a quest item, and how far each objective is." },
     } },
     { title = "Gear, talents and action bars", rows = {

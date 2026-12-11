@@ -263,6 +263,8 @@ end
 
 -- Off: on this game, placing a raid marker is reserved for Blizzard's own interface (an addon
 -- doing it gets the "blocked from an action" warning), so Steward never calls it.
+-- 1.1.6: so the "Mark quest creatures" switch did nothing; it is gone from the setup and the options
+-- (Nick 12-11: "remove or fix"). The code stays in case the game ever allows it.
 local MARKING_ALLOWED = false
 
 local function mark(unit)

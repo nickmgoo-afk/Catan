@@ -5,6 +5,8 @@ local _, S = ...
 -- its hand-in (who takes it, from Steward's quest data). The same route solver as smart routing
 -- puts the stops in order, an objective always before its hand-in. Quests the game gives no spot
 -- for on this map, and hand-ins on another continent, are listed but not routed.
+-- Quests three or more levels above you (orange and red in the quest log) are held back: Steward
+-- never walks you to those. They are listed as "Too high for now" until you level.
 
 local G = S.G
 
@@ -25,7 +27,13 @@ local function logQuests()
     for i = 1, CQ.GetNumQuestLogEntries() or 0 do
         local info = CQ.GetInfo(i)
         if info and not info.isHeader and info.questID and info.questID > 0 and not info.isHidden then
-            out[#out + 1] = { id = info.questID, complete = CQ.IsComplete and CQ.IsComplete(info.questID) or false }
+            local lvl = tonumber(info.difficultyLevel) or tonumber(info.level) or 0
+            if lvl <= 0 then
+                local q = S.QDB_QUESTS and S.QDB_QUESTS[info.questID]
+                lvl = q and tonumber(q[2]) or 0
+            end
+            out[#out + 1] = { id = info.questID, level = lvl,
+                complete = CQ.IsComplete and CQ.IsComplete(info.questID) or false }
         end
     end
     return out
@@ -56,7 +64,8 @@ function S:FreePlan()
     local px, py, pinst = self:PlayerWorld()
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local spots = objectiveSpots(mapID)
-    local nodes, unplaced = {}, {}
+    local nodes, unplaced, tooHigh = {}, {}, {}
+    local myLevel = UnitLevel and UnitLevel("player") or 0
     local n = 0
     local function add(kind, qid, label, go, pred)
         local x, y, inst = world(go)
@@ -70,10 +79,14 @@ function S:FreePlan()
     end
     for _, q in ipairs(logQuests()) do
         local name = title(q.id)
+        if q.level and q.level > 0 then name = name .. " [" .. q.level .. "]" end
         local fin = self.QDBFinisher and self:QDBFinisher(q.id)
         local handLabel = "Hand in: " .. name .. (fin and fin.who and (" -- " .. fin.who) or "")
         if q.complete then
             if not (fin and add("turnin", q.id, handLabel, fin.go)) then unplaced[#unplaced + 1] = name end
+        elseif myLevel > 0 and q.level and q.level >= myLevel + 3 then
+            -- orange or red for you: not routed (the walk there and the fight are both likely to kill you)
+            tooHigh[#tooHigh + 1] = name
         else
             local obj = spots[q.id] and add("do", q.id, "Do: " .. name, spots[q.id])
             if obj then
@@ -90,7 +103,8 @@ function S:FreePlan()
         for _, node in ipairs(route) do stops[#stops + 1] = node end
     end
     table.sort(unplaced)
-    G.free = { stops = stops, unplaced = unplaced }
+    table.sort(tooHigh)
+    G.free = { stops = stops, unplaced = unplaced, tooHigh = tooHigh }
     return G.free
 end
 
@@ -102,14 +116,39 @@ function S:FreeGoto()
     return { go = first.go, free = true, label = first.label }
 end
 
--- the panel's lines: the next few stops, then how many quests have no spot here
+-- what is left of a quest's objectives, as the quest log words them ("Ashenvale Bear slain: 3/8")
+local function objectivesLeft(qid)
+    local out, CQ = {}, C_QuestLog
+    if not (CQ and CQ.GetQuestObjectives) then return out end
+    local ok, list = pcall(CQ.GetQuestObjectives, qid)
+    for _, o in ipairs(ok and type(list) == "table" and list or {}) do
+        if o and not o.finished and type(o.text) == "string" and o.text ~= "" then out[#out + 1] = o.text end
+    end
+    return out
+end
+
+-- the panel's lines: the next few stops (the first one with what is left to do there), then the
+-- quests held back for your level, then how many have no spot here
 function S:FreeLines()
     local f = G.free
     if not f then return nil end
     local lines = {}
     for i, stop in ipairs(f.stops) do
         if i > 5 then break end
-        lines[#lines + 1] = stop.label
+        lines[#lines + 1] = (i == 1 and "Next: " or "Then: ") .. stop.label
+        if i == 1 and stop.kind == "do" then
+            for k, text in ipairs(objectivesLeft(stop.qid)) do
+                if k > 4 then break end
+                lines[#lines + 1] = "   " .. text
+            end
+        end
+    end
+    for i, name in ipairs(f.tooHigh or {}) do
+        if i > 3 then
+            lines[#lines + 1] = string.format("Too high for now: %d more", #f.tooHigh - 3)
+            break
+        end
+        lines[#lines + 1] = "Too high for now: " .. name
     end
     if #f.unplaced > 0 then
         lines[#lines + 1] = string.format("No spot on this map: %d quest%s", #f.unplaced, #f.unplaced == 1 and "" or "s")

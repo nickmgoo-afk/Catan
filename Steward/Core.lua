@@ -371,6 +371,11 @@ slashCommand = function(msg)
         S:Print("Reload button: " .. onoff(S:Get("reloadButton")))
     elseif cmd == "scan" then
         S:RunScan()
+    elseif cmd == "level" then
+        -- move the guide forward to the part for your level
+        local ok, what = false, "the guide isn't loaded"
+        if S.JumpToMyLevel then ok, what = S:JumpToMyLevel() end
+        S:Print(ok and ("guide moved to your level: " .. tostring(what)) or ("guide not moved: " .. tostring(what)))
     else
         if not (S.OpenOptions and S:OpenOptions()) then
             S:Print("type /steward status to see your settings")

@@ -664,7 +664,58 @@ end
 -- Where you are in the whole route: the furthest chapter with proof of progress
 -- (quests you've turned in), never a chapter far above your level.
 local fastForward
+
+-- Never start far below your level. The guide's turn-ins, in route order, each with its quest's level:
+-- the start is moved past the stretch that is mostly three or more levels under you (the same
+-- "best split" as the quest-history pick, so one low quest placed late can't throw it off).
+-- Someone who installs Steward at 17 starts on level 15+ quests, not on a level 12 one across the world.
+local function levelFloor(self, route, lvl)
+    local Q = S.QDB_QUESTS
+    if not Q or not lvl then return nil end
+    local pts = {}
+    for _, g in ipairs(route) do
+        if g.minLevel and g.minLevel > lvl + 2 then break end
+        for i, step in ipairs(g.steps) do
+            if not step.tags.optional and self:GateOK(step.gate) then
+                for _, el in ipairs(step.elements) do
+                    local raw = tonumber(el.args[1] or "") or 0
+                    local q = el.cmd == "turnin" and raw > 0 and self:GateOK(el.gate) and Q[raw]
+                    local ql = q and tonumber(q[2])
+                    if ql and ql > 0 then pts[#pts + 1] = { g = g, i = i, below = ql <= lvl - 3 } end
+                end
+            end
+        end
+    end
+    local score, best, bestK = 0, 0, 0
+    for k, pt in ipairs(pts) do
+        score = score + (pt.below and 1 or -1)
+        if pt.below and score >= best then best, bestK = score, k end
+    end
+    if bestK == 0 then return nil end
+    local pt = pts[bestK]
+    if pt.i >= #pt.g.steps then
+        local nxt = self:NextGuide(pt.g)
+        if nxt then return nxt, 1 end
+    end
+    return pt.g, pt.i + 1
+end
+S.GuideLevelFloor = function(self, lvl) return levelFloor(self, self:BuildRoute(), lvl or UnitLevel("player")) end
+
 function S:DropIn()
+    local g, i = self:DropInByHistory()
+    local okF, fg, fi = pcall(levelFloor, self, self:BuildRoute(), UnitLevel("player"))
+    if okF and fg and fg.routeIndex then
+        local gi = g and g.routeIndex or 0
+        if fg.routeIndex > gi or (fg.routeIndex == gi and (fi or 1) > (i or 1)) then
+            local dbg = StewardCharDB and StewardCharDB.dropDebug
+            if dbg then dbg.pick = tostring(dbg.pick) .. "+level" dbg.floor = fg.name .. " @" .. tostring(fi) end
+            return fg, fi
+        end
+    end
+    return g, i
+end
+
+function S:DropInByHistory()
     local route = self:BuildRoute()
     local lvl = UnitLevel("player")
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
@@ -1152,6 +1203,18 @@ function S:SkipCurrentStep()
         if not (G.frontier and G.current.index > G.frontier.index) then st.current = G.current.index + 1 end
         self:UpdateGuide()
     end
+end
+
+-- "/steward level": move the guide forward to the part meant for your level (never backward).
+-- For someone whose saved place is far below them; a new install starts there by itself (DropIn).
+function S:JumpToMyLevel()
+    local g, i = S.GuideLevelFloor(self)
+    if not g then return false, "nothing in the guide is far below your level" end
+    local cur = G.guide
+    if cur and (g.routeIndex or 0) < (cur.routeIndex or 0) then return false, "you are already past that part" end
+    if cur == g and ((state().current or 1) >= (i or 1)) then return false, "you are already at your level's part of the guide" end
+    self:LoadGuide(g, true, i)
+    return true, g.name
 end
 
 -- event-completed elements (flight, hearth, trainer...) for the current and side steps
