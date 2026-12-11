@@ -122,6 +122,10 @@ function S:InitOptions()
 
     addCheckbox(main, "reloadButton", "Show a Reload button",
         "A small Reload button at the top of the screen, handy while Steward is being tuned. Drag it to move it.")
+    addCheckbox(main, "reportsShare", "Send my Steward report to group members who collect them",
+        "When someone in your group collects Steward reports to find and fix problems, yours goes to them by itself, quietly, now and then. It holds this character's Steward logs and errors: what Steward did, routes, steps. Nothing from your chat. You are asked once, the first time it comes up; this switch is your answer.")
+    addCheckbox(main, "reportsCollect", "Collect Steward reports from my group",
+        "For whoever is fixing Steward: group members who agreed to share send you their Steward report by itself, with no window to answer. Reports are kept with your Steward settings (the newest 3 per friend).")
     if mainLayout and CreateSettingsButtonInitializer then
         mainLayout:AddInitializer(CreateSettingsButtonInitializer("First-time setup", "Run it again",
             function() if S.ShowSetup then S:ShowSetup() end end,

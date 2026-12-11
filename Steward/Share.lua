@@ -172,6 +172,7 @@ local out              -- the report being sent: { id, to, pieces, next, state, 
 local ticker
 local function note(text, quiet)
     Share.lastStatus = text
+    if out and out.quiet then return end -- an automatic send (1.1.11) never puts a window on your screen
     if not quiet and S.ShareNotice then S:ShareNotice(text) end
 end
 
@@ -212,7 +213,7 @@ local function tick()
 end
 
 -- start sending this character's report to `to` (a character name, with -Realm if they're on another realm)
-function Share.SendTo(to)
+function Share.SendTo(to, quiet)
     to = tostring(to or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if to == "" then return false, "no name" end
     if base(to) == base(UnitName and UnitName("player")) then note("That's you.") return false, "self" end
@@ -221,8 +222,8 @@ function Share.SendTo(to)
     local pieces = {}
     for i = 1, #text, PIECE do pieces[#pieces + 1] = text:sub(i, i + PIECE - 1) end
     local id = tostring(math.floor((GetTime() or 0) * 1000) % 1000000)
-    out = { id = id, to = to, pieces = pieces, next = 1, state = "asking", asked = GetTime(), tries = 0, bytes = #text }
-    StewardDB.shareTo = to
+    out = { id = id, to = to, pieces = pieces, next = 1, state = "asking", asked = GetTime(), tries = 0, bytes = #text, quiet = quiet }
+    if not quiet then StewardDB.shareTo = to end
     local r = send("H:" .. id .. ":" .. #pieces .. ":" .. #text .. ":" .. tostring(S.version), to)
     if r == "offline" then note(to .. " isn't online.") out = nil return false, "offline" end
     if r ~= "sent" and r ~= "later" then note("Sending didn't work.") out = nil return false, r end
@@ -277,8 +278,72 @@ function Share.Answer(yes)
 end
 function Share.Asking() return asking end
 
+---------------------------------------------------------------- automatic, between group members (1.1.11)
+-- Nick 12-11, about asking his friend to press "Send my Steward report": "it might have to be automatic, I don't
+-- think asking him to run that for me is fair."
+--   * Someone who collects reports (switch reportsCollect, "Collect Steward reports from my group"; off unless you
+--     turn it on) says so to their party with one hidden add-on message ("W"), when the group changes and every
+--     half hour.
+--   * Someone grouped with them who has agreed to share (reportsShare) sends their report by itself: no window,
+--     at most once every 25 minutes to the same person, never in a fight or an instance. One line in the log.
+--   * Agreeing is asked ONCE, on the sharer's own screen, the first time a collector is in their group ("Yes,
+--     automatically" / "No"); the answer is the switch "Send my Steward report to group members who collect
+--     them" in Options. It is their character's data leaving their computer, so it is never sent without that yes.
+--   * The collector takes a report from a group member without the Yes/No window, and keeps it as before.
+local function inMyGroup(who)
+    for _, m in ipairs(S.GroupMembers and S:GroupMembers() or {}) do
+        if base(m.name) == who then return true end
+    end
+    return false
+end
+local lastAuto = {}        -- [recipient base name] = GetTime() of the last automatic send
+local function autoSend(sender)
+    local who = base(sender)
+    if out or busy() or not inMyGroup(who) then return false end
+    if lastAuto[who] and GetTime() - lastAuto[who] < 25 * 60 then return false end
+    local ok = Share.SendTo(sender, true)
+    if ok then
+        lastAuto[who] = GetTime()
+        if S.Note then S:Note("Report: sending your Steward report to " .. tostring(sender) .. " (they collect them to fix problems)") end
+    end
+    return ok
+end
+local function onCollector(sender)
+    local who = base(sender)
+    if who == base(UnitName and UnitName("player")) or not inMyGroup(who) then return end
+    if StewardDB.reportsShare then autoSend(sender) return end
+    if StewardDB.reportsShareAsked then return end           -- they said no: never asked again
+    if S.ShareAskAuto then S:ShareAskAuto(sender) end
+end
+function Share.AutoAnswer(sender, yes)
+    StewardDB.reportsShareAsked = true
+    StewardDB.reportsShare = yes and true or false
+    if yes then autoSend(sender) end
+end
+local function beacon()
+    if not (S.Get and S:Get("reportsCollect")) or busy() then return end
+    if not (IsInGroup and IsInGroup()) then return end
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, "W:0:" .. tostring(S.version), (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+end
+Share.Beacon = beacon
+local beaconDue
+local function queueBeacon(delay)
+    if beaconDue then return end
+    beaconDue = true
+    C_Timer.After(delay or 5, function() beaconDue = nil beacon() end)
+end
+S:On("GROUP_ROSTER_UPDATE", function() queueBeacon(5) end)
+S:On("PLAYER_ENTERING_WORLD", function() queueBeacon(15) end)
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30 * 60, beacon) end
+
 local function onMessage(prefix, msg, channel, sender)
-    if prefix ~= PREFIX or type(msg) ~= "string" or channel ~= "WHISPER" then return end
+    if prefix ~= PREFIX or type(msg) ~= "string" then return end
+    if channel == "PARTY" or channel == "RAID" then
+        if msg:match("^W:") then onCollector(sender) end
+        return
+    end
+    if channel ~= "WHISPER" then return end
     local kind, id, rest = msg:match("^(%u):(%d+):?(.*)$")
     if not kind then return end
     local who = base(sender)
@@ -296,12 +361,19 @@ local function onMessage(prefix, msg, channel, sender)
     end
     -- a report someone sends this character
     if kind == "H" then
-        if declined[who] or asking then return end
+        if declined[who] then return end
+        if asking and not (S.Get and S:Get("reportsCollect") and inMyGroup(who)) then return end
         local n, bytes, ver = rest:match("^(%d+):(%d+):(.*)$")
         n, bytes = tonumber(n), tonumber(bytes)
         if not n or n < 1 or n > MAX_PIECES or bytes > MAX_BYTES then return end
         local e = { from = sender, id = id, n = n, bytes = bytes, ver = ver:sub(1, 20), got = {}, count = 0, last = GetTime() }
         inbox[who .. id] = e
+        if S.Get and S:Get("reportsCollect") and inMyGroup(who) then
+            -- you collect reports and they're in your group: taken without the Yes/No window
+            e.accepted, e.auto = true, true
+            send("A:" .. id, sender)
+            return
+        end
         asking = e
         if S.ShareAsk then S:ShareAsk(e) end
     elseif kind == "D" then
@@ -317,7 +389,9 @@ local function onMessage(prefix, msg, channel, sender)
             if #whole == e.bytes then
                 keep(e)
                 send("K:" .. id, e.from)
-                if S.ShareNotice then S:ShareNotice("Kept " .. e.from .. "'s Steward report.") end
+                if e.auto then
+                    if S.Note then S:Note("Report: kept " .. tostring(e.from) .. "'s Steward report (" .. math.max(1, math.ceil(e.bytes / 1024)) .. " KB)") end
+                elseif S.ShareNotice then S:ShareNotice("Kept " .. e.from .. "'s Steward report.") end
             end
         end
     end
@@ -376,6 +450,21 @@ function S:ShareAsk(e)
         timeout = 0, whileDead = true, hideOnEscape = false,
     }
     StaticPopup_Show("STEWARD_SHARE_ASK", tostring(e.from), tostring(math.max(1, math.ceil(e.bytes / 1024))))
+end
+-- the one question a sharer is ever asked (see "automatic, between group members" above)
+function S:ShareAskAuto(sender)
+    if not (StaticPopupDialogs and StaticPopup_Show) then return end
+    StaticPopupDialogs.STEWARD_SHARE_AUTO = StaticPopupDialogs.STEWARD_SHARE_AUTO or {
+        text = "%s collects Steward reports to find and fix problems.\n\nSend yours to them automatically while you're "
+            .. "grouped? It holds this character's Steward logs and errors: what Steward did, routes, steps. Nothing "
+            .. "from your chat. You won't be asked again; the switch is in Options > Steward.",
+        button1 = "Yes, automatically", button2 = NO or "No",
+        OnAccept = function(_, data) Share.AutoAnswer(data, true) end,
+        OnCancel = function(_, data) Share.AutoAnswer(data, false) end,
+        timeout = 0, whileDead = true, hideOnEscape = false,
+    }
+    local d = StaticPopup_Show("STEWARD_SHARE_AUTO", tostring(sender))
+    if d then d.data = sender end
 end
 function S:ShareNotice(text)
     if not (StaticPopupDialogs and StaticPopup_Show) then return end
