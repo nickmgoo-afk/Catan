@@ -184,6 +184,21 @@ function S:BarRegions()
         regions.travel, regions.util = {}, {}
         for k, sl in ipairs(all) do table.insert(k <= 4 and regions.travel or regions.util, sl) end
     end
+    -- Only the main bar is showing (1.1.16; Nick 12-11, about his friend who doesn't use the extra bars: "it
+    -- should work around having less bars ... It's going to have to pick and choose what is most important
+    -- with limited bar space"). Steward never turns bars on, so the twelve buttons are shared out by
+    -- importance: 1-5 your rotation (the top five), 6 your stun, interrupt or panic button, 7-8 heals,
+    -- 9 a healing potion, 10 your mount (the Hearthstone until you have one), 11-12 food and water.
+    -- A kind you don't have leaves its buttons free, and the next most important thing takes them
+    -- (the "any free button" pass in ArrangeBars).
+    if split and #flat == 0 and #tall == 0 then
+        regions.rot, regions.core, regions.keyheal, regions.keycons, regions.travel, regions.cons = {}, {}, {}, {}, {}, {}
+        for i, slot in ipairs(main) do
+            local role = i <= 5 and "rot" or (i == 6 and "core" or (i <= 8 and "keyheal" or (i == 9 and "keycons" or (i == 10 and "travel" or "cons"))))
+            table.insert(regions[role], slot)
+        end
+        regions.mainOnly = true
+    end
     return regions
 end
 
@@ -700,7 +715,9 @@ end
 ---------------------------------------------------------------- arranging
 local function regionOf(regions, slot)
     for role, slots in pairs(regions) do
-        for _, s in ipairs(slots) do if s == slot then return role end end
+        if type(slots) == "table" then
+            for _, s in ipairs(slots) do if s == slot then return role end end
+        end
     end
 end
 
@@ -755,6 +772,17 @@ function S:ArrangeBars(full)
         b.layoutRev = 4
     end
 
+    -- the main bar became your only bar, or stopped being it (1.1.16): its buttons are shared out differently,
+    -- so what Steward placed is placed again; buttons you set yourself stay where they are
+    local mainOnly = regions.mainOnly and true or false
+    if (b.mainOnly == nil and mainOnly) or (b.mainOnly ~= nil and b.mainOnly ~= mainOnly) then
+        for _, slot in ipairs(slots) do
+            local rec = b.owned[slot]
+            if rec and holds(slot, rec) then fresh[slot] = true b.owned[slot] = nil end
+        end
+    end
+    b.mainOnly = mainOnly
+
     -- a different spec (picked in Options, or found from new talents): the main bar is laid out again for it,
     -- in that spec's rotation order; buttons you set yourself stay where they are
     local spec = (self.CurrentSpec and self:CurrentSpec()) or nil
@@ -797,10 +825,15 @@ function S:ArrangeBars(full)
         return not b.owned[slot] and not b.user[slot] and (fresh[slot] or not actionAt(slot))
     end
     local function firstFreeSlot(role, key)
-        for _, r in ipairs(SPILL[role] or { role }) do
+        local spill = SPILL[role] or { role }
+        -- one bar only: the rotation keeps to its five buttons, so the sixth stays for a stun or panic spell
+        -- (the rest of the rotation comes back in the "any free button" pass, after the more important things)
+        if regions.mainOnly and role == "rot" then spill = { "rot" } end
+        for _, r in ipairs(spill) do
             local list = regions[r] or {}
             for i, slot in ipairs(list) do
-                local reserved = r == "travel" and i == 1 and key ~= "mount" and #list > 1
+                -- the first travel button is the mount's (with a single travel button too, when you have a mount)
+                local reserved = r == "travel" and i == 1 and key ~= "mount" and (#list > 1 or want["mount"] ~= nil)
                 if not reserved and free(slot) then return slot end
             end
         end
@@ -872,6 +905,45 @@ function S:ArrangeBars(full)
                     elseif tried <= 3 and refused == tried then
                         return abort("the game didn't accept " .. tostring(e.name) .. " on button " .. slot)
                     end
+                end
+            end
+        end
+    end
+
+    -- Limited bar space (1.1.16): whatever found no button of its own kind takes ANY free button, the most
+    -- important first: stuns and defences, heals, a potion, your mount and Hearthstone, food and water,
+    -- buffs, the rest of the rotation, then professions and the once-a-day things. With every bar showing
+    -- this rarely has anything to do; with one or two bars it is what keeps the important buttons on them.
+    do
+        local ORDER = { core = 1, keyheal = 2, keycons = 3, travel = 4, cons = 5, heal = 6, buff = 7, rot = 8, prof = 9, long = 10 }
+        local left = {}
+        for i, e in ipairs(plan) do
+            if not placed[e.key] and not e.keepOnly and not b.dropped[e.key] and ORDER[e.role] then
+                local onBar = false
+                if e.kind ~= "group" then
+                    for _, slot in ipairs(slots) do
+                        if not fresh[slot] and sameThing(slot, e) then onBar = true break end
+                    end
+                end
+                if not onBar then left[#left + 1] = { e = e, i = i } end
+            end
+        end
+        table.sort(left, function(x, y)
+            local ox, oy = ORDER[x.e.role], ORDER[y.e.role]
+            if ox ~= oy then return ox < oy end
+            if (x.e.key == "mount") ~= (y.e.key == "mount") then return x.e.key == "mount" end
+            return x.i < y.i
+        end)
+        for _, l in ipairs(left) do
+            local e = l.e
+            for _, slot in ipairs(slots) do
+                if free(slot) then
+                    if place(slot, e) then
+                        record(b, slot, e)
+                        placed[e.key] = true
+                        changes = changes + 1
+                    end
+                    break
                 end
             end
         end
