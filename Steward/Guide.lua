@@ -993,6 +993,7 @@ local function remapProgress(st, guide)
     local same = #old == #keys
     if same then for i = 1, #keys do if old[i] ~= keys[i] then same = false break end end end
     if same then return end
+    st.skipped = nil -- the step numbers changed: what you skipped can no longer be told apart
     local where = {}
     for i, k in ipairs(keys) do where[k] = where[k] or {} table.insert(where[k], i) end
     local map, used = {}, {}
@@ -1032,6 +1033,7 @@ function S:LoadGuide(guide, fresh, startStep, exact)
     if st.name == guide.name then remapProgress(st, guide) end
     if st.name ~= guide.name then
         st.name, st.current, st.done, st.events, st.side = guide.name, 1, {}, {}, {}
+        st.skipped = nil
         st.stepKeys = nil
         fresh = true
     end
@@ -1195,9 +1197,70 @@ function S:UpdateGuide()
     if self.RefreshGuideUI then self:RefreshGuideUI() end
 end
 
+-- Skipping is never a one-way street (Nick 12-11: his friend had to "skip skip skip" and could never
+-- go back; "Always, or he can just click on the step too"). Every skip, and every jump made by
+-- clicking a later step, is remembered as one entry in st.skipped (the step numbers it passed), so
+-- "Back" can undo them, newest first.
+local function rememberSkip(st, list)
+    if #list == 0 then return end
+    st.skipped = st.skipped or {}
+    st.skipped[#st.skipped + 1] = list
+    while #st.skipped > 50 do table.remove(st.skipped, 1) end
+end
+
+-- the step "Back" would return you to, or nil
+function S:BackStep()
+    local st, guide = state(), G.guide
+    if not guide then return nil end
+    local list = st.skipped
+    while list and #list > 0 do
+        local e = list[#list]
+        local idx = type(e) == "table" and e[1]
+        if idx and guide.steps[idx] and st.done and st.done[idx] then return guide.steps[idx] end
+        list[#list] = nil -- stale (the guide changed under it): drop it and look at the one before
+    end
+    return nil
+end
+
+function S:GoBack()
+    local step = self:BackStep()
+    if not step then return false end
+    local st = state()
+    local e = table.remove(st.skipped)
+    for _, idx in ipairs(e) do st.done[idx] = nil end
+    if (st.current or 1) > step.index then st.current = step.index end
+    if S.Note then S:Note("Guide: went back to \"" .. tostring(self:StepTitle(step) or ("step " .. step.index)) .. "\"") end
+    self:UpdateGuide()
+    return true
+end
+
+-- click a step further on: go straight to it; what lies between is skipped (and "Back" undoes it)
+function S:GoToStep(index)
+    local st, guide = state(), G.guide
+    index = tonumber(index)
+    if not (guide and index and guide.steps[index]) then return false end
+    local from = st.current or 1
+    if index <= from then
+        -- not ahead of where the guide stands: nothing to skip, just make sure it isn't marked done
+        st.done[index] = nil
+        self:UpdateGuide()
+        return true
+    end
+    local list = {}
+    for i = from, index - 1 do
+        if not st.done[i] then st.done[i] = true list[#list + 1] = i end
+    end
+    rememberSkip(st, list)
+    st.current = index
+    if S.Note then S:Note("Guide: jumped ahead to \"" .. tostring(self:StepTitle(guide.steps[index]) or ("step " .. index)) .. "\" (" .. #list .. " step" .. (#list == 1 and "" or "s") .. " skipped; Back undoes it)") end
+    self:UpdateGuide()
+    return true
+end
+
 function S:SkipCurrentStep()
     local st = state()
     if G.current then
+        if not st.done[G.current.index] then rememberSkip(st, { G.current.index }) end
         st.done[G.current.index] = true
         -- skipping a stop the router picked further on doesn't skip the steps before it
         if not (G.frontier and G.current.index > G.frontier.index) then st.current = G.current.index + 1 end

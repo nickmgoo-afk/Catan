@@ -152,6 +152,7 @@ local function partyBlock(self)
 end
 
 local layout, guideLayout
+local aheadTarget = {}      -- block id ("ahead1"...) -> the guide step it shows (set at each layout)
 function Mixin_:LayoutContents()
     local ok, err = pcall(layout, self)
     if not ok then S:LogError("tracker", err) end
@@ -168,6 +169,7 @@ end
 
 function guideLayout(self)
     G.distLine = nil
+    aheadTarget = {}
     S.trackerLaidOut = GetTime()
     S.trackerShownIndex = nil
     hearthBlock, hearthSpell = nil, nil
@@ -258,15 +260,23 @@ function guideLayout(self)
         if not fillBlock(self, self:GetBlock(cur.index), cur, true) then return end
         -- where the guide goes after this step: as many steps as you asked for (Options > Guide,
         -- "Steps shown ahead"), each with its zone, so you can see where you're being taken and why
+        -- a step you skipped: one click takes you back to it (1.1.9)
+        local okB, back = pcall(S.BackStep, S)
+        if okB and back then
+            local block = self:GetBlock("back")
+            block.stewardCurrent = false
+            setFullHeader(block, "Back to: " .. (S:StepTitle(back) or ("step " .. back.index)))
+            if not self:LayoutBlock(block) then return end
+        end
         local okA, ahead = pcall(S.StepsAhead, S, S:Get("stepsAhead"))
         if not okA then S:LogError("steps ahead", ahead) ahead = {} end
-        if #ahead > 0 then
-            local block = self:GetBlock("then")
-            block:SetHeader(#ahead == 1 and "Then" or "Coming up")
+        -- each step ahead is its own line you can click to go straight to it
+        for i, a in ipairs(ahead) do
+            local id = "ahead" .. i
+            local block = self:GetBlock(id)
             block.stewardCurrent = false
-            for i, a in ipairs(ahead) do
-                block:AddObjective("t" .. i, a.title .. (a.zone and ("  (" .. a.zone .. ")") or ""))
-            end
+            aheadTarget[id] = a.step.index
+            setFullHeader(block, (i == 1 and "Then: " or "") .. a.title .. (a.zone and ("  (" .. a.zone .. ")") or ""))
             if not self:LayoutBlock(block) then return end
         end
     else
@@ -291,6 +301,8 @@ end
 
 function Mixin_:OnBlockHeaderClick(block, mouseButton)
     if block.stewardProf and S.ProfessionClick then S:ProfessionClick(block.stewardProf, mouseButton) return end
+    if block.id == "back" then S:GoBack() return end
+    if type(block.id) == "string" and aheadTarget[block.id] then S:GoToStep(aheadTarget[block.id]) return end
     if block.id == "party" then S:FollowMember(nil) return end
     if block.id == "grouppick" then S:PickGroupMember(block) return end
     if mouseButton == "RightButton" and block.id == "travel" and G.travel and G.travel.training then
@@ -302,6 +314,20 @@ end
 
 function Mixin_:OnBlockHeaderEnter(block)
     if block.stewardProf and S.ProfessionTooltip then S:ProfessionTooltip(block, block.stewardProf) return end
+    if block.id == "back" then
+        GameTooltip:SetOwner(block, "ANCHOR_LEFT")
+        GameTooltip:SetText("Steward guide")
+        GameTooltip:AddLine("Click to go back to this step. You skipped it; this puts it back.", 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
+    if type(block.id) == "string" and aheadTarget[block.id] then
+        GameTooltip:SetOwner(block, "ANCHOR_LEFT")
+        GameTooltip:SetText("Steward guide")
+        GameTooltip:AddLine("Click to go straight to this step. The steps before it are skipped; \"Back to\" undoes that.", 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
     if block.id == "grouppick" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward: your group")
@@ -326,7 +352,7 @@ function Mixin_:OnBlockHeaderEnter(block)
     if not block.stewardCurrent then return end
     GameTooltip:SetOwner(block, "ANCHOR_LEFT")
     GameTooltip:SetText("Steward guide")
-    GameTooltip:AddLine("Right-click to skip this step.", 1, 1, 1, true)
+    GameTooltip:AddLine("Right-click to skip this step. A \"Back to\" line then lets you return to it.", 1, 1, 1, true)
     GameTooltip:Show()
 end
 
