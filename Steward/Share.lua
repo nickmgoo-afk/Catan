@@ -89,6 +89,9 @@ local SECTIONS = {
     { "sellLog",           function() return StewardCharDB and StewardCharDB.sellLog end },
     { "apiProbe",          function() return StewardDB and StewardDB.apiProbe end },           -- 0.88.4
     { "junkLog",           function() return StewardCharDB and StewardCharDB.junkLog end },    -- 0.88.4
+    { "freeLog",           function() return StewardCharDB and StewardCharDB.freeLog end },    -- 1.1.10: what Free mode planned, each time it changed
+    { "activity",          function() return StewardCharDB and StewardCharDB.activity end },   -- 1.1.10: the Steward log (everything it did)
+    { "levelJumpLog",      function() return StewardCharDB and StewardCharDB.levelJumpLog end },
 }
 Share.SECTIONS = SECTIONS
 

@@ -105,6 +105,18 @@ function S:FreePlan()
     table.sort(unplaced)
     table.sort(tooHigh)
     G.free = { stops = stops, unplaced = unplaced, tooHigh = tooHigh }
+    -- what Free mode saw, kept whenever it changes (the last 40), so a "it didn't update" report can be
+    -- checked afterwards: the stops in order, the quests with no spot, the ones held back, your map
+    local parts = {}
+    for i, node in ipairs(stops) do if i <= 6 then parts[#parts + 1] = node.label end end
+    local sig = table.concat(parts, " > ") .. " | no spot: " .. table.concat(unplaced, ", ") .. " | too high: " .. table.concat(tooHigh, ", ")
+    if StewardCharDB and sig ~= S.freeSig then
+        S.freeSig = sig
+        local log = StewardCharDB.freeLog or {}
+        StewardCharDB.freeLog = log
+        log[#log + 1] = date("%m-%d %H:%M:%S ") .. "map " .. tostring(mapID) .. " lvl " .. tostring(myLevel) .. ": " .. sig
+        while #log > 40 do table.remove(log, 1) end
+    end
     return G.free
 end
 
