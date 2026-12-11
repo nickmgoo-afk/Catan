@@ -37,6 +37,7 @@ local SPILL = {
     heal = { "heal", "buff", "util" },
     buff = { "buff", "heal", "util" },
     cons = { "cons", "util", "travel" },
+    elix = { "cons", "util", "travel", "buff" },
     travel = { "travel", "util", "buff" },
     prof = { "util", "travel", "buff" },
     long = { "util", "buff", "travel" },
@@ -453,6 +454,9 @@ local function itemRole(id)
         if s:find("healing potion", 1, true) or (text:find("restores") and text:find("health")) then return "hp" end
         if s:find("restore mana", 1, true) or (text:find("restores") and text:find("mana")) then return "mp" end
     end
+    -- everything else an alchemist makes: elixirs, flasks and the other potions (swiftness, rage, free action...)
+    if subID == 2 or subID == 3 then return "elixir" end
+    if (subID == 0 or subID == 1) and name and (name:find("Elixir") or name:find("Flask") or name:find("Potion")) then return "elixir" end
     return nil
 end
 
@@ -526,6 +530,30 @@ local function bestItems()
     if best.food and best.drink and best.food.id == best.drink.id then best.drink = nil end
     return best
 end
+
+-- the elixirs, flasks and other potions in your bags that you can use, the highest level first (six at most)
+local ELIXIR_MAX = 6
+local function elixirItems()
+    local level = UnitLevel("player") or 1
+    local list, seen = {}, {}
+    for _, it in ipairs(bagItems()) do
+        if not seen[it.id] and itemRole(it.id) == "elixir" then
+            seen[it.id] = true
+            local name, _, _, ilvl, req = GetInfo(it.id)
+            if (req or 0) <= level then
+                list[#list + 1] = { id = it.id, name = name or ("item " .. it.id), req = req or 0, ilvl = ilvl or 0 }
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.req ~= b.req then return a.req > b.req end
+        if a.ilvl ~= b.ilvl then return a.ilvl > b.ilvl end
+        return a.name < b.name
+    end)
+    while #list > ELIXIR_MAX do table.remove(list) end
+    return list
+end
+S.ElixirItems = elixirItems
 
 -- the fastest mount you have: from the mount list, a class mount spell, or a mount in your bags
 local function speedOf(spellID)
@@ -676,6 +704,11 @@ function S:BarPlan()
         if it then add({ key = "item:" .. r, kind = "item", id = it.id, name = it.name or ("item " .. it.id), role = "cons", prio = i }) end
     end
 
+    -- elixirs, flasks and the other potions you carry (an alchemist's own work belongs on the bar)
+    for i, it in ipairs(elixirItems()) do
+        add({ key = "item:elixir:" .. it.id, kind = "item", id = it.id, name = it.name, role = "elix", prio = i })
+    end
+
     -- the weapon stone, as a one-click button
     local stone = weaponStone()
     if stone then
@@ -703,7 +736,7 @@ function S:BarPlan()
     if not keyItem then for _, e in ipairs(plan) do if e.key == "item:bandage" then keyItem = e end end end
     if keyItem then keyItem.role = "keycons" end
 
-    local roleOrder = { rot = 1, core = 2, keyheal = 3, keycons = 4, heal = 5, cons = 6, buff = 7, travel = 8, prof = 9, long = 10 }
+    local roleOrder = { rot = 1, core = 2, keyheal = 3, keycons = 4, heal = 5, cons = 6, elix = 6.5, buff = 7, travel = 8, prof = 9, long = 10 }
     table.sort(plan, function(a, b)
         if a.role ~= b.role then return roleOrder[a.role] < roleOrder[b.role] end
         if a.prio ~= b.prio then return a.prio < b.prio end
@@ -915,7 +948,7 @@ function S:ArrangeBars(full)
     -- buffs, the rest of the rotation, then professions and the once-a-day things. With every bar showing
     -- this rarely has anything to do; with one or two bars it is what keeps the important buttons on them.
     do
-        local ORDER = { core = 1, keyheal = 2, keycons = 3, travel = 4, cons = 5, heal = 6, buff = 7, rot = 8, prof = 9, long = 10 }
+        local ORDER = { core = 1, keyheal = 2, keycons = 3, travel = 4, cons = 5, heal = 6, buff = 7, elix = 7.5, rot = 8, prof = 9, long = 10 }
         local left = {}
         for i, e in ipairs(plan) do
             if not placed[e.key] and not e.keepOnly and not b.dropped[e.key] and ORDER[e.role] then
