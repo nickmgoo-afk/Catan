@@ -378,14 +378,14 @@ function S:InitOptions()
     addCheckbox(vendor, "vendorRepair", "Repair your gear", "Repairs everything at merchants who can, when you have the gold.")
     addCheckbox(vendor, "vendorSellFood", "Sell food and drink you've outgrown",
         "Sells white food and drink when you carry better of the same kind. A mage also sells bought food and water that what you can conjure matches or beats, and doesn't buy them. Never buff food, conjured items or anything above white.")
-    local fSet, fInit = addCheckbox(vendor, "vendorFood", "Keep food", "Buys the best food you can eat that the merchant sells. A mage who conjures food at least as good doesn't buy it.")
+    local fSet, fInit = addCheckbox(vendor, "vendorFood", "Buy food", "Buys the best food you can eat that the merchant sells. A mage who conjures food at least as good doesn't buy it.")
     local _, fkInit = addSlider(vendor, "foodKeep", "How much food", "Buys up to this many.", 5, 60, 5, tostring)
     under(fkInit, fInit, function() return fSet:GetValue() end)
-    local dSet, dInit = addCheckbox(vendor, "vendorDrink", "Keep drinks", "Buys the best drink you can use, if your class uses mana. A mage who conjures water at least as good doesn't buy it.")
+    local dSet, dInit = addCheckbox(vendor, "vendorDrink", "Buy drinks", "Buys the best drink you can use, if your class uses mana. A mage who conjures water at least as good doesn't buy it.")
     local _, dkInit = addSlider(vendor, "drinkKeep", "How many drinks", "Buys up to this many.", 5, 60, 5, tostring)
     under(dkInit, dInit, function() return dSet:GetValue() end)
-    addCheckbox(vendor, "vendorAmmo", "Keep arrows or bullets", "For the bow, crossbow or gun you have on.")
-    local rSet, rnInit = addCheckbox(vendor, "vendorRunes", "Keep runes (mage)",
+    addCheckbox(vendor, "vendorAmmo", "Buy arrows or bullets", "For the bow, crossbow or gun you have on.")
+    local rSet, rnInit = addCheckbox(vendor, "vendorRunes", "Buy runes (mage)",
         "A mage who knows a Teleport spell keeps Runes of Teleportation, and one who knows a Portal spell keeps Runes of Portals, when the merchant sells them.")
     local _, rkInit = addSlider(vendor, "runeKeep", "How many of each rune", "Buys up to this many.", 5, 20, 5, tostring)
     under(rkInit, rnInit, function() return rSet:GetValue() end)
