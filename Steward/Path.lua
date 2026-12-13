@@ -2656,7 +2656,9 @@ local function drawMapLayer(L, wm, mapID, z)
     end
     local r, g, b = layerRGB(L)
     -- the guide's line on top where the two cross
-    local sub = L == main and -5 or (L == party and -7 or -9)
+    -- the game allows sub-levels -8 to 7 (1.1.29 used -9 for the blue line and the whole map drawing stopped):
+    -- yours -3 (border -4), the trip to someone -5 (-6), their route -7 (-8)
+    local sub = L == main and -3 or (L == party and -5 or -7)
     local det = z.ax * z.by - z.bx * z.ay
     local used = 0
     local pu, pv
