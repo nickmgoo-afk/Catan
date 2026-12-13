@@ -151,6 +151,24 @@ local function partyBlock(self)
     return true
 end
 
+-- where a party member's Steward is taking them (Mate.lua, 1.1.19): who, what for, where; a click switches the
+-- blue line between "from you" and "from them"
+local function mateBlock(self)
+    if not S.MateSummary then return true end
+    local ok, m = pcall(S.MateSummary, S)
+    if not ok then S:LogError("party route", m) return true end
+    if not m then return true end
+    local block = self:GetBlock("mate")
+    block.stewardCurrent = false
+    block:SetHeader(m.name .. " is going to: " .. (m.title or "a spot on the map"))
+    local where = m.zone or nil
+    if m.dist then where = (where and (where .. ", ") or "") .. m.dist .. " yards from you" end
+    if where then block:AddObjective("m1", where, nil, nil, OBJECTIVE_DASH_STYLE_HIDE) end
+    block:AddObjective("m2", m.from == "him" and ("Blue line: from " .. m.name .. " to there (click: from you)")
+        or ("Blue line: from you to there (click: from " .. m.name .. ")"), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
+    return self:LayoutBlock(block) and true or false
+end
+
 local layout, guideLayout
 local aheadTarget = {}      -- block id ("ahead1"...) -> the guide step it shows (set at each layout)
 function Mixin_:LayoutContents()
@@ -298,24 +316,6 @@ function guideLayout(self)
             if not fillBlock(self, self:GetBlock(-idx), step, false) then return end
         end
     end
-end
-
--- where a party member's Steward is taking them (Mate.lua, 1.1.19): who, what for, where; a click switches the
--- blue line between "from you" and "from them"
-local function mateBlock(self)
-    if not S.MateSummary then return true end
-    local ok, m = pcall(S.MateSummary, S)
-    if not ok then S:LogError("party route", m) return true end
-    if not m then return true end
-    local block = self:GetBlock("mate")
-    block.stewardCurrent = false
-    block:SetHeader(m.name .. " is going to: " .. (m.title or "a spot on the map"))
-    local where = m.zone or nil
-    if m.dist then where = (where and (where .. ", ") or "") .. m.dist .. " yards from you" end
-    if where then block:AddObjective("m1", where, nil, nil, OBJECTIVE_DASH_STYLE_HIDE) end
-    block:AddObjective("m2", m.from == "him" and ("Blue line: from " .. m.name .. " to there (click: from you)")
-        or ("Blue line: from you to there (click: from " .. m.name .. ")"), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
-    return self:LayoutBlock(block) and true or false
 end
 
 function Mixin_:OnBlockHeaderClick(block, mouseButton)
