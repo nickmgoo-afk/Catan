@@ -160,10 +160,11 @@ local function mateBlock(self)
     if not m then return true end
     local block = self:GetBlock("mate")
     block.stewardCurrent = false
-    block:SetHeader(m.name .. " is going to: " .. (m.title or "a spot on the map"))
+    block:SetHeader(m.name .. ": " .. (m.title or "a spot on the map"))
     local where = m.zone or nil
     if m.dist then where = (where and (where .. ", ") or "") .. m.dist .. " yards from you" end
     if where then block:AddObjective("m1", where, nil, nil, OBJECTIVE_DASH_STYLE_HIDE) end
+    if m.noSpot then return self:LayoutBlock(block) and true or false end
     block:AddObjective("m2", m.from == "him" and ("Blue line starts at " .. m.name .. ". Click to start it at you.")
         or ("Blue line starts at you. Click to start it at " .. m.name .. "."), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
     return self:LayoutBlock(block) and true or false
