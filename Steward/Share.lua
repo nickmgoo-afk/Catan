@@ -108,7 +108,34 @@ local function changedSettings()
     return out
 end
 
-function Share.Build()
+-- 1.1.25: for an automatic report, the Steward log goes as "only what this person hasn't had yet", oldest first, so
+-- that over a few reports they end up with all of it however long you played alone. Every log line has a running
+-- number (StewardCharDB.activityN is the newest line's); StewardCharDB.sentTo[who] is the last number they confirmed.
+local NEW_BYTES = 30000
+local function newActivity(who)
+    local log = StewardCharDB and StewardCharDB.activity
+    if type(log) ~= "table" or #log == 0 then return nil end
+    local n = tonumber(StewardCharDB.activityN) or #log
+    if n < #log then n = #log end
+    local firstNum = n - #log + 1
+    local sent = tonumber((StewardCharDB.sentTo or {})[who]) or 0
+    if sent > n then sent = 0 end                 -- the log was wiped since: start over
+    local a = math.max(sent + 1, firstNum)
+    if a > n then return "activityNew = none new (all " .. n .. " sent)", nil end
+    local rows, size, b = {}, 0, a - 1
+    for num = a, n do
+        local line = tostring(log[num - firstNum + 1] or ""):gsub("[\r\n]", " "):sub(1, 300)
+        if size + #line + 3 > NEW_BYTES and #rows > 0 then break end
+        rows[#rows + 1] = "| " .. line
+        size = size + #line + 3
+        b = num
+    end
+    return "activityNew = from " .. a .. " to " .. b .. " of " .. n .. "\n" .. table.concat(rows, "\n"), b, n
+end
+Share.NewActivity = newActivity
+
+function Share.Build(forWho)
+    local upTo, total
     local head = {}
     local function add(k, v) head[#head + 1] = k .. " = " .. string.format("%q", tostring(v)) end
     add("steward", S.version)
@@ -137,7 +164,15 @@ function Share.Build()
     local left = {}
     for _, sec in ipairs(SECTIONS) do
         local ok, v = pcall(sec[2])
-        if ok and v ~= nil and not (type(v) == "table" and next(v) == nil) then
+        if forWho and sec[1] == "activity" then
+            -- an automatic report: the part of the log this person hasn't had yet, in place of "the newest 200"
+            local okN, text, b, n = pcall(newActivity, forWho)
+            if okN and text then
+                parts[#parts + 1] = text
+                size = size + #text + 2
+                upTo, total = b, n
+            end
+        elseif ok and v ~= nil and not (type(v) == "table" and next(v) == nil) then
             local keep, text = sec[3], nil
             repeat
                 local out = {}
@@ -158,7 +193,7 @@ function Share.Build()
         end
     end
     if #left > 0 then parts[#parts + 1] = "-- left out to keep it small: " .. table.concat(left, ", ") end
-    return table.concat(parts, "\n\n")
+    return table.concat(parts, "\n\n"), upTo, total
 end
 
 ---------------------------------------------------------------- sending
@@ -229,11 +264,11 @@ function Share.SendTo(to, quiet)
     if to == "" then return false, "no name" end
     if base(to) == base(UnitName and UnitName("player")) then note("That's you.") return false, "self" end
     if out then note("A report is already on its way to " .. out.to .. ".") return false, "busy" end
-    local text = Share.Build()
+    local text, upTo, total = Share.Build(quiet and base(to) or nil)
     local pieces = {}
     for i = 1, #text, PIECE do pieces[#pieces + 1] = text:sub(i, i + PIECE - 1) end
     local id = tostring(math.floor((GetTime() or 0) * 1000) % 1000000)
-    out = { id = id, to = to, pieces = pieces, next = 1, state = "asking", asked = GetTime(), tries = 0, bytes = #text, quiet = quiet }
+    out = { id = id, to = to, pieces = pieces, next = 1, state = "asking", asked = GetTime(), tries = 0, bytes = #text, quiet = quiet, upTo = upTo, total = total }
     if not quiet then StewardDB.shareTo = to end
     local r = send("H:" .. id .. ":" .. #pieces .. ":" .. #text .. ":" .. tostring(S.version), to)
     if r == "offline" then note(to .. " isn't online.") out = nil return false, "offline" end
@@ -250,8 +285,41 @@ local inbox = {}          -- [sender base name .. id] = { from, id, n, bytes, ve
 local declined = {}       -- senders said no to this session
 local asking               -- the inbox entry the Yes/No popup is about
 
+-- a friend's Steward log, joined up from the parts their reports bring ("activityNew = from a to b of n" and its
+-- "| " lines): StewardDB.friendLogs[name] = { last = number of the newest line held, lines = { ... } }
+local FRIEND_LINES = 5000
+local function keepLog(from, text)
+    local a, b, n, at = nil, nil, nil, nil
+    local s1, e1, x, y, z = ("\n" .. text):find("\nactivityNew = from (%d+) to (%d+) of (%d+)\n")
+    if not s1 then return end
+    a, b, n, at = tonumber(x), tonumber(y), tonumber(z), e1          -- at: index in ("\n" .. text) of the header's last char
+    if not (a and b and n) or b < a then return end
+    local rows = {}
+    for line in (("\n" .. text):sub(at + 1) .. "\n"):gmatch("(.-)\n") do
+        if line:sub(1, 2) ~= "| " then break end
+        rows[#rows + 1] = line:sub(3)
+    end
+    if #rows ~= b - a + 1 then return end                             -- cut short: taken again next time
+    StewardDB.friendLogs = StewardDB.friendLogs or {}
+    local F = StewardDB.friendLogs[from] or { last = 0, lines = {} }
+    StewardDB.friendLogs[from] = F
+    if n < F.last or b < F.last then
+        F.lines[#F.lines + 1] = "-- (their log started over here)"
+        F.last = 0
+    end
+    if F.last > 0 and a > F.last + 1 then F.lines[#F.lines + 1] = "-- (" .. (a - F.last - 1) .. " lines never arrived)" end
+    for i, row in ipairs(rows) do
+        if a + i - 1 > F.last then F.lines[#F.lines + 1] = row end
+    end
+    F.last, F.total, F.at = b, n, date and date("%Y-%m-%d %H:%M:%S") or "?"
+    while #F.lines > FRIEND_LINES do table.remove(F.lines, 1) end
+end
+Share.KeepLog = keepLog
+
 local function keep(entry)
     local text = table.concat(entry.got)
+    local okL, errL = pcall(keepLog, entry.from, text)
+    if not okL and S.LogError then S:LogError("friend log", errL) end
     StewardDB.reports = StewardDB.reports or {}
     local R = StewardDB.reports
     local list = R[entry.from] or {}
@@ -319,6 +387,16 @@ local function autoSend(sender)
     end
     return ok
 end
+-- the rest of a long log: the next part a minute after the last one arrived (not the usual 25 minutes)
+function Share.MoreSoon(sender)
+    local who = base(sender)
+    if not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(60, function()
+        if not (StewardDB and StewardDB.reportsShare) then return end
+        lastAuto[who] = nil
+        autoSend(sender)
+    end)
+end
 local function onCollector(sender)
     local who = base(sender)
     if who == base(UnitName and UnitName("player")) or not inMyGroup(who) then return end
@@ -366,7 +444,14 @@ local function onMessage(prefix, msg, channel, sender)
         elseif kind == "N" then
             note(out.to .. " said no.") out = nil stopTicker()
         elseif kind == "K" then
+            local done = out
             note("Your report reached " .. out.to .. ".") out = nil stopTicker()
+            -- they have the log up to here; if there is more they haven't had, the next part follows in a minute
+            if done.quiet and done.upTo and StewardCharDB then
+                StewardCharDB.sentTo = StewardCharDB.sentTo or {}
+                StewardCharDB.sentTo[who] = done.upTo
+                if done.total and done.upTo < done.total and Share.MoreSoon then Share.MoreSoon(sender) end
+            end
         end
         return
     end
@@ -428,7 +513,7 @@ function Share.ReportCount()
     for _, l in pairs((StewardDB and StewardDB.reports) or {}) do people = people + 1 n = n + #l end
     return n, people
 end
-function Share.DeleteAll() if StewardDB then StewardDB.reports = nil end end
+function Share.DeleteAll() if StewardDB then StewardDB.reports = nil StewardDB.friendLogs = nil end end
 
 ---------------------------------------------------------------- the popups (the game's own)
 -- the ones carrying a real choice don't close on Escape
