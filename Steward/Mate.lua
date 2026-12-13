@@ -14,6 +14,20 @@ local RESEND = 60           -- your own goal is said again this often
 local mates = {}            -- [short name] = { x, y, inst, mapID, title, at }
 S.Mates = mates
 
+-- 1.1.27: what was said and heard, kept with your settings, so "I don't see the blue line" can be looked into
+local function diag()
+    if not StewardDB then return {} end
+    StewardDB.mateDiag = StewardDB.mateDiag or {}
+    return StewardDB.mateDiag
+end
+local function stamp() return date and date("%m-%d %H:%M:%S") or "?" end
+local function heardNote(why, from)
+    local d = diag()
+    d.heardLog = d.heardLog or {}
+    d.heardLog[#d.heardLog + 1] = stamp() .. " " .. tostring(from) .. ": " .. why
+    while #d.heardLog > 30 do table.remove(d.heardLog, 1) end
+end
+
 local function short(name)
     if type(name) ~= "string" then return nil end
     if Ambiguate then
@@ -65,7 +79,10 @@ local function tell(force)
     if msg == "G:0" and lastKey == "G:0" and not force then return end   -- nothing to say, said once
     if not on and lastKey == nil then return end                          -- switched off and never said anything
     lastKey, lastAt = msg, now
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, ch)
+    local ok, r = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, ch)
+    local d = diag()
+    d.sent = (d.sent or 0) + 1
+    d.lastSent = stamp() .. " " .. msg:sub(1, 120) .. " -> " .. (ok and tostring(r) or ("error " .. tostring(r)))
 end
 S.TellRoute = tell
 
@@ -78,17 +95,21 @@ local function unitNamed(name)
 end
 
 local function onMessage(prefix, msg, ch, sender)
-    if prefix ~= PREFIX or type(msg) ~= "string" or ch ~= "PARTY" then return end
+    if prefix ~= PREFIX or type(msg) ~= "string" then return end
     local name = short(sender)
     if not name or name == short(UnitName("player")) then return end
-    if not unitNamed(name) then return end
+    if ch ~= "PARTY" then heardNote("ignored, came by " .. tostring(ch), sender) return end
+    if not unitNamed(name) then heardNote("ignored, not in your party", sender) return end
+    local d = diag()
+    d.heard = (d.heard or 0) + 1
+    d.lastHeard = stamp() .. " " .. tostring(sender) .. ": " .. msg:sub(1, 120)
     if msg == "G:0" then
         if mates[name] then mates[name] = nil if S.RefreshGuideUI then S:RefreshGuideUI() end end
         return
     end
     local inst, x, y, mapID, title = msg:match("^G:1:(%-?%d+):(%-?[%d%.]+):(%-?[%d%.]+):(%d+):(.*)$")
     inst, x, y, mapID = tonumber(inst), tonumber(x), tonumber(y), tonumber(mapID)
-    if not (inst and x and y) or math.abs(x) > 100000 or math.abs(y) > 100000 then return end
+    if not (inst and x and y) or math.abs(x) > 100000 or math.abs(y) > 100000 then heardNote("could not read: " .. msg:sub(1, 60), sender) return end
     local old = mates[name]
     local changed = not old or old.inst ~= inst or math.abs(old.x - x) > 1 or math.abs(old.y - y) > 1 or old.title ~= title
     mates[name] = { x = x, y = y, inst = inst, mapID = mapID ~= 0 and mapID or nil, title = (title or ""):sub(1, 140), at = GetTime() }

@@ -2492,10 +2492,13 @@ end
 
 -- where a party member's guide is taking them: the goal, and the start of the line when that isn't you
 local function mateTarget()
-    if not S:Get("pathShow") or not S.MateRoute then return nil end
-    if UnitOnTaxi("player") or S.InInstance() then return nil end
+    local why = function(t) if StewardDB and StewardDB.mateDiag then StewardDB.mateDiag.line = t end end
+    if not S:Get("pathShow") or not S.MateRoute then why("lines switched off") return nil end
+    if UnitOnTaxi("player") or S.InInstance() then why("on a flight or in an instance") return nil end
     local gx, gy, inst, sx, sy, sinst = S:MateRoute()
-    if not gx or S.Secret(gx, gy, inst) then return nil end
+    if not gx then why(S.MateGoal and S:MateGoal() and "same spot as yours, or can't see where they are" or "no goal heard") return nil end
+    if S.Secret(gx, gy, inst) then return nil end
+    why("drawing")
     if sx and S.Secret(sx, sy, sinst) then return nil end
     return gx, gy, inst, sx, sy, sinst
 end
