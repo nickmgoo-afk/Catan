@@ -32,9 +32,10 @@ end
 ---------------------------------------------------------------- telling the party
 -- where you're headed: the real destination (G.stepGoto), not the flight master on the way to it
 function S:MyGoal()
-    if not self:Get("guideShow") then return nil end
     local el = G.stepGoto
     if not (el and el.go) or el.corpse then return nil end
+    -- a pin he put on the map himself is shared even with his guide switched off (the trip to it works then too)
+    if not el.pin and not self:Get("guideShow") then return nil end
     local r = self:ResolveGoto(el.go)
     if not (r and r.world and r.instance) then return nil end
     if S.Secret and S.Secret(r.world.x, r.world.y, r.instance) then return nil end
