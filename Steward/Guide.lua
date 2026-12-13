@@ -865,7 +865,25 @@ function S:HeldWorkFrom(guide, from)
     return nil
 end
 
+-- The RestedXP test guides (a separate test add-on) stop at level 32. Past their last chapter there is nothing to
+-- show ("Guide complete" at 39, Nick 12-13), so Steward's own guides take over for this character.
+function S:TestGuidesOutgrown()
+    if not (self.RXPTest and self.RestoreOwnGuides) then return false end
+    local top = 0
+    for _, g in ipairs(self.guides) do
+        if self:GuideOK(g) and (g.maxLevel or 0) > top then top = g.maxLevel end
+    end
+    local lvl = UnitLevel("player") or 1
+    if top > 0 and lvl <= top then return false end
+    if not self:RestoreOwnGuides() then return false end
+    if self.Note then
+        self:Note(string.format("The RestedXP test guides stop at level %d and you are %d, so Steward's own guide took over.", top, lvl))
+    end
+    return true
+end
+
 function S:PickGuide()
+    self:TestGuidesOutgrown()
     local st = state()
     local route = self:BuildRoute()
     local dropG, dropStep = self:DropIn()
@@ -1240,6 +1258,12 @@ function S:UpdateGuide()
         if nextGuide and nextGuide ~= guide then
             self:LoadGuide(nextGuide, true)
             return
+        end
+        -- the test guides ran out with nothing after them: Steward's own guide carries on from your level
+        if not nextGuide and self.RXPTest and self.RestoreOwnGuides and self:RestoreOwnGuides() then
+            if self.Note then self:Note("The RestedXP test guides have no chapter after \"" .. tostring(guide.name) .. "\", so Steward's own guide took over.") end
+            local g, fresh, startStep = self:PickGuide()
+            if g then self:LoadGuide(g, fresh, startStep) return end
         end
     end
     -- smart routing: show the stop the route planner picks, not just the next written step

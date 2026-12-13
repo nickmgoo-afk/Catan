@@ -3,6 +3,22 @@ local _, S = ...
 -- Reads guide text (the step format your guide files are written in) into tables.
 S.guides = {}
 S.guidesByName = {}
+-- Steward's own guides, kept apart: the "RestedXP test guides" add-on empties S.guides to run RestedXP's free guides
+-- instead, and those stop at level 32. When they can't cover your level, Steward's own come back (1.1.22).
+S.ownGuides = {}
+function S:RestoreOwnGuides()
+    if not self.RXPTest or #self.ownGuides == 0 then return false end
+    for k in pairs(self.guides) do self.guides[k] = nil end
+    for k in pairs(self.guidesByName) do self.guidesByName[k] = nil end
+    for i, g in ipairs(self.ownGuides) do
+        g.routeIndex, g.routeOffset = nil, nil
+        self.guides[i] = g
+        self.guidesByName[g.name] = g
+    end
+    self.RXPTest = false
+    if self.G then self.G.route = nil end
+    return true
+end
 
 local CONDITIONS = {
     isOnQuest = true, isNotOnQuest = true, isQuestComplete = true, isQuestTurnedIn = true, isQuestAvailable = true,
@@ -139,5 +155,6 @@ function S.RegisterGuide(text)
     guide.minLevel, guide.maxLevel = tonumber(guide.minLevel), tonumber(guide.maxLevel)
     S.guides[#S.guides + 1] = guide
     S.guidesByName[guide.name] = guide
+    if not S.RXPTest then S.ownGuides[#S.ownGuides + 1] = guide end
     return guide
 end
