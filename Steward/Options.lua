@@ -74,10 +74,8 @@ function S:InitOptions()
     local specSetting = Settings.RegisterAddOnSetting(main, "Steward_gearSpec", "gearSpec", StewardCharDB, "string",
         "Spec", S.defaults.gearSpec)
     Settings.CreateDropdown(main, specSetting, specOptions,
-        "This character's spec: it sets your stat weights (equipping gear, picking quest rewards), the rotation helper, " ..
-        "the talent build and your action bars, all from Wowhead's Forever guides. The game opens talents at level 10; " ..
-        "until then every character uses its class's default spec. You can also pick with the three buttons on the " ..
-        "talent window. Auto-detect follows your talents.")
+        "Your spec decides which gear and quest rewards Steward picks, your talents, your rotation helper and your action bars. " ..
+        "Before level 10 you use your class's starting spec. Auto-detect goes by your talents.")
     if Settings.SetOnValueChangedCallback then
         Settings.SetOnValueChangedCallback("Steward_gearSpec", function()
             S:SettingsChanged()
@@ -86,26 +84,26 @@ function S:InitOptions()
     end
 
     addCheckbox(main, "logTab", "Steward log tab in the chat window",
-        "A tab named Steward beside your chat tabs. Everything Steward does for you is written there with the time: gear it puts on, what it sells and buys, repairs, talents, training, quests it takes and hands in, flights, loot rolls, your action bars, and when it moves the guide. If you close the tab, turn this off and on again to bring it back.")
+        "A Steward tab in your chat window that lists everything Steward does for you: gear, selling, buying, repairs, talents, training, quests, flights, loot rolls and action bars. Closed the tab by mistake? Turn this off and on again.")
     addCheckbox(main, "chatNotes", "Notes in chat",
-        "Off to start with. On: Steward writes a line in chat when it does something for you (a delete to make room, what it bought, why your gear stayed or went back). Off, they stay out of your chat; the Steward log tab still has them.")
-    local rotSet, rotInit = addCheckbox(main, "rotationHelper", "Rotation helper: show what to press next in combat",
-        "A small strip of icons above your bars, and the button on your bars lights up. It never presses anything for you.")
+        "Also put Steward's messages in your main chat. The Steward tab has them either way.")
+    local rotSet, rotInit = addCheckbox(main, "rotationHelper", "Show what to press next in combat",
+        "Icons above your bars show your next spells, and the button lights up. It never presses anything for you.")
     local function rotOn() return rotSet:GetValue() end
     local _, rsInit = addCheckbox(main, "rotationStrip", "The strip of icons above your bars",
         "The next button to press, big, and the two after it.")
     under(rsInit, rotInit, rotOn)
     local _, rgInit = addCheckbox(main, "rotationGlow", "Light up the button on your bars",
-        "The button that holds what to press next shimmers, as the game's own helper does.")
+        "The button for your next spell glows.")
     under(rgInit, rotInit, rotOn)
     local _, rzInit = addSlider(main, "rotationSize", "Strip size", "How big the strip of icons is.", 50, 200, 10, pct)
     under(rzInit, rotInit, rotOn)
     addCheckbox(main, "buffReminders", "Remind me of missing buffs",
-        "Out of combat, the button for a long buff you're missing (blessing, aura, armor, Fortitude...) lights up gold.")
+        "Out of combat, the button for a buff you're missing lights up gold.")
     addCheckbox(main, "dungeonNotes", "Dungeon notes",
-        "When you enter a dungeon, a short card beside the quest list says which quests to bring and what to watch for.")
+        "When you enter a dungeon, a card shows which quests to bring and what to watch out for.")
     addCheckbox(main, "talentsAuto", "Spend talent points for me",
-        "Takes a leveling build for the spec above as soon as you get a point. Hold Shift when you level to leave it for later.")
+        "Spends each point as soon as you get it. Hold Shift when you level up to spend it yourself.")
     -- per character: which of the guide's leveling builds to follow (only shown when your class has a spec whose
     -- Wowhead page offers more than one; none does at the moment)
     if StewardCharDB.talentBuild == nil then StewardCharDB.talentBuild = "default" end
@@ -113,36 +111,35 @@ function S:InitOptions()
     local buildSetting = Settings.RegisterAddOnSetting(main, "Steward_talentBuild", "talentBuild", StewardCharDB, "string",
         "Talent build", "default")
     Settings.CreateDropdown(main, buildSetting, buildOptions,
-        "This character's leveling build, from Wowhead's Forever leveling guide for your spec. Most specs have one; " ..
-        "where the guide offers more, pick one here.")
+        "The talent build Steward follows for your spec. Most specs have only one.")
     if Settings.SetOnValueChangedCallback then
         Settings.SetOnValueChangedCallback("Steward_talentBuild", function() S:SettingsChanged() end)
     end
     end
 
     addCheckbox(main, "reloadButton", "Show a Reload button",
-        "A small Reload button at the top of the screen, handy while Steward is being tuned. Drag it to move it.")
+        "A small Reload button at the top of your screen. Drag it to move it.")
     addCheckbox(main, "mapPin", "Put the game's map pin on the guide's spot",
-        "Off: only Steward's arrow and line show where to go, and nothing covers the quest marker there. On: the game's own map pin sits on the spot too. A pin you put on the map yourself always works.")
+        "Also put the game's map pin where Steward is sending you. It can cover the quest marker, so it's off to start with. Pins you place yourself always work.")
     addCheckbox(main, "mateLine", "Show where my party is going",
-        "When someone in your party also runs Steward, the tracker says where their guide is taking them and what for, and a blue line goes there. Click that tracker line to switch the blue line between starting at you and starting at them.")
+        "If a party member uses Steward, see where it's sending them: a line in your tracker and a blue line on your map. Click the tracker line to start the blue line at you or at them.")
     addCheckbox(main, "shareRoute", "Tell my party where my guide is taking me",
-        "Party members who run Steward see the spot your guide is sending you to and one line of what for. Only your party, only that.")
+        "Party members who use Steward see where you're headed and why. Nothing else is shared.")
     addCheckbox(main, "reportsShare", "Send my Steward report to group members who collect them",
-        "When someone in your group collects Steward reports to find and fix problems, yours goes to them by itself, quietly, now and then. It holds this character's Steward logs and errors: what Steward did, routes, steps. Nothing from your chat. You are asked once, the first time it comes up; this switch is your answer.")
+        "If someone in your group collects reports to fix Steward, yours is sent to them now and then, quietly. It has what Steward did, its errors and your routes. Never your chat.")
     addCheckbox(main, "reportsCollect", "Collect Steward reports from my group",
-        "For whoever is fixing Steward: group members who agreed to share send you their Steward report by itself, with no window to answer. Reports are kept with your Steward settings (the newest 3 per friend).")
+        "For whoever fixes Steward. Group members who agreed to share send you their reports by themselves.")
     if mainLayout and CreateSettingsButtonInitializer then
         mainLayout:AddInitializer(CreateSettingsButtonInitializer("First-time setup", "Run it again",
             function() if S.ShowSetup then S:ShowSetup() end end,
-            "The short setup a new player sees: how you want to level, what Steward does for you, and what it shows.", true))
+            "The setup a new player sees.", true))
         mainLayout:AddInitializer(CreateSettingsButtonInitializer("All settings", "Reset to defaults",
             function() if S.ConfirmReset then S:ConfirmReset() end end,
-            "Puts every Steward setting back the way it comes, then reloads. Your guide progress, the arrow's place and your action bars are kept.", true))
+            "Puts every Steward setting back to how it started, then reloads. Your guide progress, arrow position and action bars stay.", true))
         mainLayout:AddInitializer(CreateSettingsButtonInitializer("Steward report", "Send my Steward report",
             function() if S.ShareStart then S:ShareStart() end end,
-            "Sends this character's Steward logs (errors, routes, steps, ride times, route searches that failed) to a friend " ..
-            "who runs Steward, so problems can be found and fixed. You pick who; they're asked first. Nothing goes in chat.", true))
+            "Send what Steward did and its errors to a friend who uses Steward, so they can fix problems. " ..
+            "You pick who, and they're asked first.", true))
         local n, people = 0, 0
         if S.Share then n, people = S.Share.ReportCount() end
         mainLayout:AddInitializer(CreateSettingsButtonInitializer("Friends' reports", "Delete them",
@@ -161,22 +158,22 @@ function S:InitOptions()
         aInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
     local _, ljInit = addCheckbox(guidePage, "guideLevelJump", "Keep the guide at my level",
-        "If the part of the guide you're on is far below your level (its quests five or more levels under you), the guide moves ahead by itself to the part meant for your level. Checked when you log in and when you gain a level. It never moves you backward.")
+        "If the guide is on quests far below your level, it skips ahead to your level. Never backward.")
     under(ljInit, gInit, function() return gShow:GetValue() end)
     local _, saInit = addSlider(guidePage, "stepsAhead", "Steps shown ahead",
-        "How many of the guide's next steps the tracker lists under the one you're on, each with its zone, so you can see where it is taking you. 0 shows only the current step.", 0, 10, 1, tostring)
+        "How many upcoming steps the tracker shows under the current one. Click one to jump to it.", 0, 10, 1, tostring)
     under(saInit, gInit, function() return gShow:GetValue() end)
     local _, ssInit = addCheckbox(guidePage, "mapStepSpots", "Mark the step's other spots on the map and minimap",
-        "When a step has several spots (kill here, then there), the one you're headed to has the map's pin and the others still to do get a small gold dot on the world map and the minimap.")
+        "When a step has more than one spot, the others get a small gold dot on your map and minimap.")
     if ssInit and ssInit.SetParentInitializer then
         ssInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
     addCheckbox(guidePage, "profGuide", "Profession guide (beta)",
-        "Beta, off to start with. For each profession you have: Wowhead's WoW Forever leveling steps in the tracker (what to make, how many, what you still need, where to learn the recipe or next rank). Click a block for the trip there; the button beside it makes the item. Mining and Herbalism: a loop through the best zone's nodes for your skill.")
+        "Shows how to level your professions in the tracker: what to make, how many, and where to learn the next recipe. Click a step to go there. For Mining and Herbalism, it takes you around the best spots for your skill.")
     addCheckbox(guidePage, "rxpRoute", "Route to RestedXP's waypoint",
-        "With the RestedXP Guides add-on running, Steward plans the way to the spot RestedXP's arrow points at (flight paths, boats, the tram, your hearthstone, running) and follows it as RestedXP moves on. Steward's own guide waits meanwhile. Steward reads only that one spot from RestedXP.")
+        "If you use RestedXP Guides, Steward plans the trip to where its arrow points, with flights, boats and your Hearthstone. Steward's own guide pauses meanwhile.")
     addCheckbox(guidePage, "guideDungeons", "Include dungeons",
-        "The guide's dungeon route: where a guide has one (the Skyborne mage's, levels 21-32), it sends you into the dungeons with their quests. Off: the solo route.")
+        "Send me into dungeons and their quests, where the guide has them. Off: quests only.")
     local function arrowOn() return gShow:GetValue() and aShow:GetValue() end
     local _, asInit = addSlider(guidePage, "arrowSize", "Arrow size", "How big the arrow is (its words too).", 50, 200, 10, pct)
     under(asInit, aInit, arrowOn)
@@ -198,26 +195,25 @@ function S:InitOptions()
         c:Add("guide", S.GUIDE_MODE_LABEL.guide)
         c:Add("free", S.GUIDE_MODE_LABEL.free)
         return c:GetData()
-    end, "Strict: the guide exactly as written, step by step in its order. Nothing is added or moved.\n\n" ..
-        "Guide + my quests: the guide, with your own quests worked in by Steward's routing. The order can change " ..
-        "to save walking, and the options below apply.\n\n" ..
-        "Free: no guide. Pick up the quests you want; Steward plans the shortest way through your quest log " ..
-        "(objectives, then hand-ins). Quests are not accepted for you.\n\nAlso on the Map & Quest Log, at the right end of the bar along the top of the map.")
+    end, "Guide + my quests: follow the guide, with your own quests added in. Steward changes the order to save walking.\n\n" ..
+        "Strict: the guide exactly as written, in order.\n\n" ..
+        "Free: no guide. Take whatever quests you like and Steward plans the shortest way through them.\n\n" ..
+        "You can also switch at the top of the world map.")
     S.modeSetting = modeSetting
     if Settings.SetOnValueChangedCallback then
         Settings.SetOnValueChangedCallback("Steward_guideMode", function() S:ApplyGuideMode() end)
     end
     local function smartOn() return modeSetting:GetValue() == "guide" end
     local _, dynInit = addCheckbox(guidePage, "guideDynamic", "Smart routing",
-        "Plan the order of the guide's pick-ups, objectives and hand-ins for the least walking from where you are, instead of following the written step order.")
+        "Do the guide's steps in whatever order means the least walking.")
     if dynInit and dynInit.SetParentInitializer then dynInit:SetParentInitializer(modeInit, smartOn) end
     addCheckbox(guidePage, "guideReplacesQuests", "Guide replaces the quest list",
-        "While the guide shows, WoW's own quest list is hidden from the tracker (your quest log is unchanged). A quest's usable item gets its own button beside the guide.")
+        "Hide the game's quest list from the tracker while the guide is on. Your quest log isn't affected. Quest items you can use get a button by the guide.")
     local _, fillInit = addCheckbox(guidePage, "fillerQuests", "Extra quests instead of grinding",
-        "When you're behind the guide's level, Steward leads you to nearby quests the guide skips (never grey ones) until you catch up.")
+        "If you're below the guide's level, Steward sends you to nearby quests the guide skips until you catch up.")
     if fillInit and fillInit.SetParentInitializer then fillInit:SetParentInitializer(modeInit, smartOn) end
     addCheckbox(guidePage, "objectiveHints", "Objective hints",
-        "Names the creature that drops a quest item, and hovering a quest in the quest list shows how far away each objective is.")
+        "Shows which creature drops a quest item. Point at a quest in the list to see how far each objective is.")
     local _, tInit = addCheckbox(guidePage, "guideTravel", "Plan the fastest route to far-away steps",
         "Uses your flight paths, boats, zeppelins, the tram and your hearthstone.")
     if tInit and tInit.SetParentInitializer then
@@ -231,21 +227,21 @@ function S:InitOptions()
         if who and S.FollowMember then pcall(S.FollowMember, S, who) end
     end
     addCheckbox(guidePage, "travelFly", "Trips may use flight paths",
-        "For the guide's trips, your map pin's and Travel to a group member. Off: Steward never sends you to a flight master.", replanTrips)
+        "Off: Steward never sends you to a flight master.", replanTrips)
     addCheckbox(guidePage, "travelHearth", "Trips may use your Hearthstone",
         "Off: no trip starts with \"Hearth to ...\", so your Hearthstone stays where you want it.", replanTrips)
     addCheckbox(guidePage, "travelTeleport", "Trips may use your teleport spells",
         "A mage's city teleports and a druid's Teleport: Moonglade.", replanTrips)
     addCheckbox(guidePage, "travelBoats", "Trips may use boats, zeppelins and skycutters",
-        "Off: trips only cross the sea by flight path, teleport or Hearthstone (or not at all). The tram and portals stay in.", replanTrips)
+        "Off: no boats or zeppelins. The tram and portals are still used.", replanTrips)
     -- the travel path is a drawing only: changing it touches nothing in the guide
     if S.Path then
         local pShow, pInit = addCheckbox(guidePage, "pathShow", "Draw the way on the map and minimap",
-            "A line on the world map and a dotted trail on the minimap from you to where the arrow points. Gold: ground the game's own terrain says can be walked, going round cliffs and water, over the bridges and through the tunnels Steward knows (Kalimdor, the Eastern Kingdoms and Zephras Isle). Faint: a guess, where no walkable way is known (a cave, a tunnel Steward doesn't know, a long steep climb). Ground you have walked yourself is remembered and counts as walkable from then on. It only draws: it never changes what the guide tells you to do.",
+            "A line on your map and dots on your minimap showing the way, around cliffs and water and over bridges. A faint line means Steward is guessing.",
             function() S.Path.SettingChanged() end)
         if S.Path3D then
             addCheckbox(guidePage, "path3D", "Use the new 3D routes where they are mapped",
-                "On Kalimdor, the Eastern Kingdoms and Zephras Isle the way is worked out on the game's own floors: over the bridges, through buildings and caves, round every tree and rock. Where that cannot answer (a lift, a boat, a spot it has no floor for), and whenever this is off, the way is worked out as before.",
+                "A more exact line: through buildings and caves and around trees and rocks.",
                 function() S.Path.SettingChanged() end)
         end
         -- fastest or roads: also switched on the world map and beside the guide's header
@@ -256,7 +252,7 @@ function S:InitOptions()
             c:Add("fastest", "Fastest")
             c:Add("roads", "Stick to roads")
             return c:GetData()
-        end, "Fastest: the shortest way to where the arrow points. Stick to roads: keeps to roads, bridges and tunnels wherever they lead there, even if that's longer; safer where the monsters are too high to fight. You can also switch in the world map's top right corner and beside the guide's header. It only changes the line.")
+        end, "Fastest: the shortest way. Stick to roads: longer, but safer where monsters are too strong. You can also switch on the world map.")
         if routeInit and routeInit.SetParentInitializer then
             routeInit:SetParentInitializer(pInit, function() return pShow:GetValue() end)
         end
@@ -271,7 +267,7 @@ function S:InitOptions()
             c:Add("box", "A box with both words")
             c:Add("round", "A round button, like the map's pin")
             return c:GetData()
-        end, "How the Fastest / Stick to roads switch looks in the world map's top right corner. A box with both words, the one in use lit gold; or a round button like the map's own pin button, a winged boot for Fastest and a compass for Stick to roads (point at it to see which is on).")
+        end, "How the Fastest / Stick to roads switch looks on the world map.")
         if styleInit and styleInit.SetParentInitializer then
             styleInit:SetParentInitializer(pInit, function() return pShow:GetValue() end)
         end
@@ -280,17 +276,17 @@ function S:InitOptions()
         end
     end
     local _, flyInit = addCheckbox(guidePage, "guideAutoFly", "Take the guide's flights automatically",
-        "When you open the flight map, Steward flies you where the guide (or the fastest route) is going. Hold Shift to pick yourself.")
+        "When you open the flight map, Steward picks where to fly. Hold Shift to pick yourself.")
     if flyInit and flyInit.SetParentInitializer then
         flyInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
     local _, homeInit = addCheckbox(guidePage, "guideAutoHome", "Set your hearthstone where the guide says",
-        "When the guide says to make an inn your home, talking to the innkeeper does it. Hold Shift to choose yourself.")
+        "When the guide says to set your Hearthstone, talking to the innkeeper does it. Hold Shift to skip.")
     if homeInit and homeInit.SetParentInitializer then
         homeInit:SetParentInitializer(gInit, function() return gShow:GetValue() end)
     end
     local _, trInit = addCheckbox(guidePage, "guideTraining", "Route me to my class trainer when it's a good time",
-        "When you have new abilities to learn, Steward fits a trainer visit in: a short detour, or sooner if you've fallen a few levels behind.")
+        "When you have new spells to learn, Steward fits in a trip to your trainer.")
     if trInit and trInit.SetParentInitializer then
         trInit:SetParentInitializer(gInit, function() return gShow:GetValue() and modeSetting:GetValue() == "guide" end)
     end
@@ -325,9 +321,8 @@ function S:InitOptions()
         boeInit:SetParentInitializer(autoInit, function() return autoSetting:GetValue() end)
     end
     addCheckbox(gear, "lootRolls", "Roll Need or Greed on gear for me",
-        "In a group, when gear drops: Need if it's an upgrade for your spec that you can wear now (and, for armor, your " ..
-        "class's own armor type), Greed on any other gear. Anything that isn't gear is left to you. Hold Shift as the " ..
-        "roll starts to roll yourself.")
+        "In a group: Need on upgrades you can wear, Greed on other gear. Everything else is up to you. " ..
+        "Hold Shift when the roll comes up to roll yourself.")
     addCheckbox(gear, "gearTest", "Test mode (don't equip anything)",
         "Steward still works out upgrades but never equips them.")
 
@@ -335,7 +330,7 @@ function S:InitOptions()
     -- Quests (accept, hand in, rewards)
     local quests = Settings.RegisterVerticalLayoutSubcategory(main, "Quests")
     local qAccept, qInit = addCheckbox(quests, "questAccept", "Accept quests automatically",
-        "Takes quests as soon as you talk to the quest giver. Hold Shift while talking to someone to choose yourself.")
+        "Takes quests when you talk to the quest giver. Hold Shift to choose yourself.")
     local whichSetting = Settings.RegisterAddOnSetting(quests, "Steward_questAcceptWhich", "questAcceptWhich",
         StewardDB, "string", "Which quests", S.defaults.questAcceptWhich)
     local whichInit = Settings.CreateDropdown(quests, whichSetting, function()
@@ -348,11 +343,11 @@ function S:InitOptions()
         whichInit:SetParentInitializer(qInit, function() return qAccept:GetValue() end)
     end
     addCheckbox(quests, "questTurnin", "Turn in finished quests automatically",
-        "Hands in any finished quest from your quest log when you talk to the quest giver.")
+        "Hands in finished quests when you talk to the quest giver.")
     local rAuto, rInit = addCheckbox(quests, "rewardsAuto", "Pick the best reward",
-        "When a quest offers a choice, takes the biggest upgrade for your stat priority (main Steward page).")
+        "When a quest gives you a choice, takes the biggest upgrade for your spec.")
     local _, sellInit = addCheckbox(quests, "rewardsSell", "If nothing is an upgrade, take the highest vendor price",
-        "When off, Steward leaves the choice to you if no reward is an upgrade.")
+        "Off: you choose when no reward is an upgrade.")
     if sellInit and sellInit.SetParentInitializer then
         sellInit:SetParentInitializer(rInit, function() return rAuto:GetValue() end)
     end
@@ -361,51 +356,50 @@ function S:InitOptions()
     -- Nick 11-21, so their Style and Button prompt choices are gone for now.)
     local look, lookLayout = Settings.RegisterVerticalLayoutSubcategory(main, "Look")
     local pSet, pInit = addCheckbox(look, "levelupPoster", "LEVEL UP poster",
-        "When you level up, a full-screen LEVEL UP poster made for your race and class plays for a few seconds, with what you gained. It waits until you're out of combat, never takes your clicks, and Esc closes it. Made so far: Human Paladin, Human Warrior, Orc Warrior and Gnome Priest.")
+        "A LEVEL UP poster for a few seconds when you level up, after combat. Esc closes it. Made so far: Human Paladin, Human Warrior, Orc Warrior, Gnome Priest.")
     local _, sInit = addCheckbox(look, "levelupSound", "Play the poster's sounds", "The game's own spell sounds, in time with the poster.")
     under(sInit, pInit, function() return pSet:GetValue() end)
     if lookLayout and CreateSettingsButtonInitializer then
         lookLayout:AddInitializer(CreateSettingsButtonInitializer("Level-up poster", "Preview",
             function() if S.LevelUp then S.LevelUp.Preview() end end,
-            "Plays your race and class's LEVEL UP poster now (the Human Paladin one if yours isn't made yet). Left-click replays it, right-click shows the next poster, Esc closes it.", true))
+            "Play your LEVEL UP poster now (Human Paladin's if yours isn't made yet). Click to replay, right-click for the next one, Esc to close.", true))
     end
 
     -- Vendor and trainer
     local vendor = Settings.RegisterVerticalLayoutSubcategory(main, "Vendor and trainer")
-    addCheckbox(vendor, "vendorSell", "Sell grey items", "Sells every grey item when you open a merchant. Hold Shift to skip.")
+    addCheckbox(vendor, "vendorSell", "Sell grey items", "Sells grey items when you open a merchant. Hold Shift to skip.")
     addCheckbox(vendor, "vendorSellGear", "Sell gear you won't wear",
-        "Sells white and green armor and weapons that are worse than what you have on, or that you can't use. Never blues, profession tools, fishing poles, shirts or tabards.")
-    addCheckbox(vendor, "vendorRepair", "Repair your gear", "Repairs everything at merchants who can, when you have the gold.")
+        "Sells white and green gear that's worse than yours or that you can't use. Never blues, tools, fishing poles, shirts or tabards.")
+    addCheckbox(vendor, "vendorRepair", "Repair your gear", "Repairs at merchants who can, if you have the gold.")
     addCheckbox(vendor, "vendorSellFood", "Sell food and drink you've outgrown",
-        "Sells white food and drink when you carry better of the same kind. A mage also sells bought food and water that what you can conjure matches or beats, and doesn't buy them. Never buff food, conjured items or anything above white.")
-    local fSet, fInit = addCheckbox(vendor, "vendorFood", "Buy food", "Buys the best food you can eat that the merchant sells. A mage who conjures food at least as good doesn't buy it.")
+        "Sells food and drink once you carry something better. Never buff food or conjured food.")
+    local fSet, fInit = addCheckbox(vendor, "vendorFood", "Buy food", "Buys the best food the merchant has that you can eat. Mages who can conjure as good don't buy any.")
     local _, fkInit = addSlider(vendor, "foodKeep", "How much food", "Buys up to this many.", 5, 60, 5, tostring)
     under(fkInit, fInit, function() return fSet:GetValue() end)
-    local dSet, dInit = addCheckbox(vendor, "vendorDrink", "Buy drinks", "Buys the best drink you can use, if your class uses mana. A mage who conjures water at least as good doesn't buy it.")
+    local dSet, dInit = addCheckbox(vendor, "vendorDrink", "Buy drinks", "For classes that use mana. Mages who can conjure as good don't buy any.")
     local _, dkInit = addSlider(vendor, "drinkKeep", "How many drinks", "Buys up to this many.", 5, 60, 5, tostring)
     under(dkInit, dInit, function() return dSet:GetValue() end)
     addCheckbox(vendor, "vendorAmmo", "Buy arrows or bullets", "For the bow, crossbow or gun you have on.")
     local rSet, rnInit = addCheckbox(vendor, "vendorRunes", "Buy runes (mage)",
-        "A mage who knows a Teleport spell keeps Runes of Teleportation, and one who knows a Portal spell keeps Runes of Portals, when the merchant sells them.")
+        "Buys the runes your Teleport and Portal spells need.")
     local _, rkInit = addSlider(vendor, "runeKeep", "How many of each rune", "Buys up to this many.", 5, 20, 5, tostring)
     under(rkInit, rnInit, function() return rSet:GetValue() end)
     addCheckbox(vendor, "profBuy", "Buy for your professions",
-        "With the profession guide on: buys the recipe, the rank book and the vendor materials for your current profession step when the merchant sells them (never more than 60% of your money in one visit). A chat line lists what it bought.")
+        "With the profession guide on, buys what your next profession step needs from the merchant. Never more than 60% of your gold at once.")
     addCheckbox(vendor, "bagsDeleteJunk", "Delete junk when your bags are full",
         "When your bags are full, Steward deletes your cheapest grey item, no asking, but only if it's worth it: when looting, only for a quest item or something that sells for more than that grey (then it loots it for you); when a quest hands you an item, always (then it takes the quest again). The game only lets an add-on delete during a key press or click, so it happens on your very next one (moving counts). A chat line says what went; each one is noted in your saved data.")
     addCheckbox(vendor, "vendorTrain", "Learn new spells at your class trainer",
         "Learns every spell you can afford as soon as you talk to your trainer.")
     addCheckbox(vendor, "trainProfessions", "Learn new recipes at your profession trainers",
-        "For the professions you already have: learns every recipe and rank you can afford as soon as you talk to the trainer. It never starts a new profession for you. Hold Shift when you talk to a trainer to learn nothing.")
+        "Learns every recipe you can afford for professions you already have. Never learns a new profession. Hold Shift to skip.")
     addCheckbox(vendor, "demonBooks", "Buy your demons' spell books (warlock)",
-        "At the Demon Trainer: the newest book of each demon spell Wowhead's leveling page lists, once you've had that demon out. With a book in your bags and its demon out, a button by your demon's portrait teaches it in one click.")
+        "Buys new spell books at the Demon Trainer. A button by your demon's portrait teaches each one.")
 
     -- Action bars
     local bars, barsLayout = Settings.RegisterVerticalLayoutSubcategory(main, "Action bars")
     addCheckbox(bars, "barsAuto", "Arrange my action bars",
-        "Main bar (your keys): rotation and stuns from 1, best heals on 9 0 -, a potion on =. Bar above, left: other heals and " ..
-        "defensives, then food, drink and bandages. Bar above, right: buffs. Right edge: mount and hearthstone outside, " ..
-        "professions and the rest inside. New spells and better items go in by themselves. Buttons you change by hand are left alone.")
+        "Puts your spells and items on your bars, most important first, and works with however many bars you have on. " ..
+        "New spells go in by themselves. Buttons you set yourself are left alone.")
     if barsLayout and CreateSettingsButtonInitializer then
         barsLayout:AddInitializer(CreateSettingsButtonInitializer("Lay out again", "Arrange everything",
             function() S:ResetBars() end, "Clears the bars Steward manages and lays them all out again.", true))

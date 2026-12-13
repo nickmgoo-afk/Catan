@@ -560,7 +560,7 @@ function S:NoteChainSkip(step)
     local Q = self.QDB_QUESTS or {}
     local need = Q[c.needs] and Q[c.needs][1] or self:QuestName(c.needs)
     local title = self:StepTitle(step) or (Q[c.quest] and Q[c.quest][1]) or self:QuestName(c.quest)
-    local text = string.format("Skipped (chain): %s. It follows \"%s\", which you haven't done.", title, need)
+    local text = (need == (Q[c.quest] and Q[c.quest][1]) and string.format("Skipped (chain): %s. You haven't done the earlier part of \"%s\".", title, need) or string.format("Skipped (chain): %s. You need \"%s\" done first.", title, need))
     local log = StewardCharDB.chainSkips or {}
     StewardCharDB.chainSkips = log
     log[#log + 1] = date("%m-%d %H:%M ") .. text
@@ -877,7 +877,7 @@ function S:TestGuidesOutgrown()
     if top > 0 and lvl <= top then return false end
     if not self:RestoreOwnGuides() then return false end
     if self.Note then
-        self:Note(string.format("The RestedXP test guides stop at level %d and you are %d, so Steward's own guide took over.", top, lvl))
+        self:Note(string.format("The RestedXP test guides end at level %d, so Steward's own guide took over.", top))
     end
     return true
 end

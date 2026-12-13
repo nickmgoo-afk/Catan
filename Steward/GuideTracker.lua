@@ -164,8 +164,8 @@ local function mateBlock(self)
     local where = m.zone or nil
     if m.dist then where = (where and (where .. ", ") or "") .. m.dist .. " yards from you" end
     if where then block:AddObjective("m1", where, nil, nil, OBJECTIVE_DASH_STYLE_HIDE) end
-    block:AddObjective("m2", m.from == "him" and ("Blue line: from " .. m.name .. " to there (click: from you)")
-        or ("Blue line: from you to there (click: from " .. m.name .. ")"), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
+    block:AddObjective("m2", m.from == "him" and ("Blue line starts at " .. m.name .. ". Click to start it at you.")
+        or ("Blue line starts at you. Click to start it at " .. m.name .. "."), nil, nil, OBJECTIVE_DASH_STYLE_HIDE)
     return self:LayoutBlock(block) and true or false
 end
 
@@ -337,35 +337,35 @@ function Mixin_:OnBlockHeaderEnter(block)
     if block.id == "mate" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward: your party")
-        GameTooltip:AddLine("Where this party member's Steward is taking them. Click to switch the blue line between starting at you and starting at them.", 1, 1, 1, true)
+        GameTooltip:AddLine("Where their Steward is sending them. Click to start the blue line at you or at them.", 1, 1, 1, true)
         GameTooltip:Show()
         return
     end
     if block.id == "back" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward guide")
-        GameTooltip:AddLine("Click to go back to this step. You skipped it; this puts it back.", 1, 1, 1, true)
+        GameTooltip:AddLine("Click to go back to this step.", 1, 1, 1, true)
         GameTooltip:Show()
         return
     end
     if type(block.id) == "string" and aheadTarget[block.id] then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward guide")
-        GameTooltip:AddLine("Click to go straight to this step. The steps before it are skipped; \"Back to\" undoes that.", 1, 1, 1, true)
+        GameTooltip:AddLine("Click to jump to this step. \"Back to\" undoes it.", 1, 1, 1, true)
         GameTooltip:Show()
         return
     end
     if block.id == "grouppick" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward: your group")
-        GameTooltip:AddLine("Click to pick someone: Steward plans the way to them (flights, boats, your hearthstone) and keeps up as they move.", 1, 1, 1, true)
+        GameTooltip:AddLine("Click to pick someone. Steward takes you to them and follows as they move.", 1, 1, 1, true)
         GameTooltip:Show()
         return
     end
     if block.id == "party" then
         GameTooltip:SetOwner(block, "ANCHOR_LEFT")
         GameTooltip:SetText("Steward: your group")
-        GameTooltip:AddLine("Click to stop traveling to them. The guide carries on as it was.", 1, 1, 1, true)
+        GameTooltip:AddLine("Click to stop. Your guide picks up where it was.", 1, 1, 1, true)
         GameTooltip:Show()
         return
     end
@@ -379,7 +379,7 @@ function Mixin_:OnBlockHeaderEnter(block)
     if not block.stewardCurrent then return end
     GameTooltip:SetOwner(block, "ANCHOR_LEFT")
     GameTooltip:SetText("Steward guide")
-    GameTooltip:AddLine("Right-click to skip this step. A \"Back to\" line then lets you return to it.", 1, 1, 1, true)
+    GameTooltip:AddLine("Right-click to skip this step. You can go back to it.", 1, 1, 1, true)
     GameTooltip:Show()
 end
 
