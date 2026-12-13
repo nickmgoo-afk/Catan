@@ -28,13 +28,11 @@ local function heardNote(why, from)
     while #d.heardLog > 30 do table.remove(d.heardLog, 1) end
 end
 
+-- a character's name without its realm. The game can give the sender as "Name-Realm" or as "Name Realm" (seen in
+-- Nick's file 12-13: "Sterik Brinnsfolk"), and names never hold a space or a hyphen, so the name is what comes first.
 local function short(name)
     if type(name) ~= "string" then return nil end
-    if Ambiguate then
-        local ok, n = pcall(Ambiguate, name, "short")
-        if ok and n then return n end
-    end
-    return (name:gsub("%-.*$", ""))
+    return name:match("^([^%-%s]+)")
 end
 
 local function channel()

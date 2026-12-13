@@ -197,8 +197,29 @@ function Share.Build(forWho)
 end
 
 ---------------------------------------------------------------- sending
-local function base(name) return (tostring(name or ""):match("^([^%-]+)") or ""):lower() end
+-- a name without its realm, lower case. The game can give a sender as "Name-Realm" or "Name Realm" (1.1.29).
+local function base(name) return (tostring(name or ""):match("^([^%-%s]+)") or ""):lower() end
+-- the name to whisper: "Name-Realm" as the game wants it, taken from your group when they're in it
+local function whisperName(to)
+    to = tostring(to or "")
+    local b = base(to)
+    local units = {}
+    if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end
+    else for i = 1, 4 do units[#units + 1] = "party" .. i end end
+    for _, u in ipairs(units) do
+        if UnitExists and UnitExists(u) then
+            local n, realm = UnitName(u)
+            if n and base(n) == b then
+                if realm and realm ~= "" then return n .. "-" .. realm:gsub("%s", "") end
+                return n
+            end
+        end
+    end
+    return (to:gsub("%s+", "-"))
+end
+Share.WhisperName = whisperName
 local function send(msg, to)
+    to = whisperName(to)
     if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return "nochat" end
     local ok, r = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "WHISPER", to)
     if not ok then return "error" end
