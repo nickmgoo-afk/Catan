@@ -30,7 +30,7 @@ S.Share = Share
 ---------------------------------------------------------------- the report
 -- one value as Lua-like text, with limits: nested tables cut at a depth, long lists keep their last entries,
 -- long strings are cut. It's for reading, never for running.
-local function dump(v, depth, out, indent)
+local function dump(v, depth, out, indent, keep)
     local t = type(v)
     if t == "string" then
         if #v > 300 then v = v:sub(1, 300) .. "..." end
@@ -47,7 +47,7 @@ local function dump(v, depth, out, indent)
         table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
         out[#out + 1] = "{"
         local pad = indent .. "  "
-        local first = math.max(1, n - 39)                 -- a long list keeps its last 40
+        local first = math.max(1, n - ((keep or 40) - 1)) -- a long list keeps its last 40 (a section can ask for more)
         if first > 1 then out[#out + 1] = "\n" .. pad .. "-- " .. (first - 1) .. " older left out" end
         for i = first, n do
             out[#out + 1] = "\n" .. pad
@@ -70,6 +70,12 @@ end
 -- what goes in, most useful first; a report too big drops sections from the end of this list
 local SECTIONS = {
     { "errors",            function() return StewardCharDB and StewardCharDB.errors end },
+    -- 1.1.24: what Steward did comes straight after the errors, and more of it (the newest 200 lines; fewer when the
+    -- report is full), so days of playing alone still reach whoever collects reports
+    { "activity",          function() return StewardCharDB and StewardCharDB.activity end, 200 },
+    { "freeLog",           function() return StewardCharDB and StewardCharDB.freeLog end },
+    { "levelJumpLog",      function() return StewardCharDB and StewardCharDB.levelJumpLog end },
+    { "chainSkips",        function() return StewardCharDB and StewardCharDB.chainSkips end, 60 },
     { "pathDiag",          function() return StewardDB and StewardDB.pathDiag end },
     { "routeLog",          function() return StewardCharDB and StewardCharDB.routeLog end },
     { "stepLog",           function() return StewardCharDB and StewardCharDB.stepLog end },
@@ -89,10 +95,6 @@ local SECTIONS = {
     { "sellLog",           function() return StewardCharDB and StewardCharDB.sellLog end },
     { "apiProbe",          function() return StewardDB and StewardDB.apiProbe end },           -- 0.88.4
     { "junkLog",           function() return StewardCharDB and StewardCharDB.junkLog end },    -- 0.88.4
-    { "freeLog",           function() return StewardCharDB and StewardCharDB.freeLog end },    -- 1.1.10: what Free mode planned, each time it changed
-    { "activity",          function() return StewardCharDB and StewardCharDB.activity end },   -- 1.1.10: the Steward log (everything it did)
-    { "levelJumpLog",      function() return StewardCharDB and StewardCharDB.levelJumpLog end },
-    { "chainSkips",        function() return StewardCharDB and StewardCharDB.chainSkips end },
 }
 Share.SECTIONS = SECTIONS
 
@@ -136,9 +138,17 @@ function Share.Build()
     for _, sec in ipairs(SECTIONS) do
         local ok, v = pcall(sec[2])
         if ok and v ~= nil and not (type(v) == "table" and next(v) == nil) then
-            local out = {}
-            dump(v, 5, out, "")
-            local text = sec[1] .. " = " .. table.concat(out)
+            local keep, text = sec[3], nil
+            repeat
+                local out = {}
+                dump(v, 5, out, "", keep)
+                text = sec[1] .. " = " .. table.concat(out)
+                -- a section that asked for more lines gives some back before it is left out; it may fill at most
+                -- half the report, so the sections after it still fit
+                local fits = size + #text + 2 <= MAX_BYTES and (not keep or keep <= 40 or #text <= MAX_BYTES / 2)
+                if fits or not keep or keep <= 40 then break end
+                keep = math.max(40, math.floor(keep / 2))
+            until false
             if size + #text + 2 <= MAX_BYTES then
                 parts[#parts + 1] = text
                 size = size + #text + 2

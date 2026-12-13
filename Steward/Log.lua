@@ -5,7 +5,7 @@ local _, S = ...
 -- steward is doing for him"); "build it as a chat window, integrated right into the chat window as a
 -- new window". So: one more tab in the game's chat window, named Steward, that only Steward writes to.
 -- Every automatic thing Steward does calls S:Note("..."), which
---   * keeps the line in StewardCharDB.activity (the last 300, with the time), and
+--   * keeps the line in StewardCharDB.activity (the last 1000, with the time; 300 until 1.1.24), and
 --   * writes it on the Steward tab if that tab exists and the switch (logTab) is on.
 -- The tab is made once per character, out of a fight, with no chat channels on it. If you close it,
 -- it stays closed until you turn the switch off and on again (Options > Steward). Nothing is ever
@@ -44,7 +44,7 @@ function S:Note(text)
         local log = StewardCharDB.activity or {}
         StewardCharDB.activity = log
         log[#log + 1] = date("%m-%d ") .. when .. " " .. text
-        while #log > 300 do table.remove(log, 1) end
+        while #log > 1000 do table.remove(log, 1) end
     end
     if not (S.Get and S:Get("logTab")) then return end
     if not (frame and frame.AddMessage) then frame = find() end
